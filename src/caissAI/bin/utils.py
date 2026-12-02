@@ -166,7 +166,7 @@ def _graft(parent: GameNode, line: GameNode) -> None:
 def merge_annotations(source: Game, annotated: Game) -> Game:
     """Ajoute les annotations de caissAI à la partie du joueur, qui est conservée.
 
-    Un commentaire du joueur est suivi de celui de caissAI (` — `). Un NAG du
+    Un commentaire du joueur est suivi de celui de caissAI (séparateur « — »). Un NAG du
     joueur est conservé : celui de caissAI ne se pose que sur un coup non annoté.
     Une variante de caissAI n'est ajoutée que si aucune variante existante ne
     commence par le même coup.
