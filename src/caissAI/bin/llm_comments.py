@@ -22,7 +22,7 @@ from openai import OpenAI
 _log = logging.getLogger(__name__)
 
 # À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.
-PROMPT_VERSION: str = "1"
+PROMPT_VERSION: str = "2"
 REFERENCE_FILE: str = "commentaire_reference.txt"
 THEMES: tuple[str, ...] = (
     "pion-isole",
@@ -59,16 +59,9 @@ OUTPUT_FORMAT: dict[str, Any] = {
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": [
-                        "ply",
-                        "placement",
-                        "commentaire",
-                        "idee_cle",
-                        "theme",
-                    ],
+                    "required": ["ply", "commentaire", "idee_cle", "theme"],
                     "properties": {
                         "ply": {"type": "integer"},
-                        "placement": {"type": "string", "enum": ["coup", "variante"]},
                         "commentaire": {"type": "string"},
                         "idee_cle": {"type": "string"},
                         "theme": {"type": "string", "enum": list(THEMES)},
@@ -87,12 +80,13 @@ _MARK = r"\d{1,3}(?:\.\.\.|…|\.)"
 _SEQUENCE = re.compile(rf"{_MARK}{_SAN}(?:\s+(?:{_MARK})?{_SAN})*")
 _EVALUATION = re.compile(r"(?<![\w.,])[+\-−–]\d+(?:[.,]\d+)?(?![\w.,]*\d)(?!\s*%)")
 
-_STYLE = """Tu es un coach d'échecs. Tu commentes quelques moments clés d'une partie \
-pour le joueur, que tu tutoies, en français.
+_STYLE = """Rôle : coach d'échecs. Commenter en français quelques moments clés d'une \
+partie. Formulation neutre : « les Blancs » et « les Noirs », jamais de seconde \
+personne.
 
-Tout ce qui se calcule l'a été avant toi (Stockfish, python-chess, Maia) et figure \
-dans le dossier de faits de chaque moment. Tu rédiges à partir de ces faits ; tu ne \
-calcules rien.
+Tout ce qui se calcule l'a été avant (Stockfish, python-chess, Maia) et figure dans \
+le dossier de faits de chaque moment. Rédiger à partir de ces faits, sans rien \
+calculer.
 
 Pour chaque moment, 80 à 180 mots, dans cet ordre :
 1. une question directrice tirée de la structure (le coup aide-t-il ou gêne-t-il \
@@ -103,8 +97,8 @@ cases trouées) ;
 4. une ligne moteur citée, pour le coup joué ou l'alternative ;
 5. une nuance honnête si l'écart est faible : « plus simple » ne veut pas dire \
 « bien meilleur ».
-Si le dossier contient un `coup_naturel`, explique ce qu'il néglige avant de dire ce \
-que le meilleur coup fait de plus. Si le dossier contient une `punition`, dis si \
+Si le dossier contient un `coup_naturel`, expliquer ce qu'il néglige avant de dire ce \
+que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si \
 l'adversaire l'a jouée.
 
 Règles strictes, vérifiées ensuite par un programme :
@@ -115,8 +109,6 @@ au coup : `11.O-O Fe6 12.Tfd1`, `10…b6`. Ne cite jamais un coup, une ligne ou 
 évaluation absents du dossier. Une pièce ou une case seule (`le Fc5`, `d4`) est libre.
 - Une évaluation citée est en pions, avec son signe et une virgule décimale \
 (`+0,91`), et figure dans le dossier. Pas de pourcentage.
-- `placement` : `coup` pose le commentaire sur le coup joué, `variante` sur la \
-meilleure ligne du dossier (utile quand le coup joué n'est pas le meilleur).
 - `idee_cle` : 12 mots au plus. `theme` : un seul, dans la liste fermée.
 - `resume` : trois phrases (moments clés ; blancs : réussites, erreurs, à améliorer ; \
 noirs : idem), sans coup ni évaluation chiffrés.
@@ -195,18 +187,19 @@ def resolve_deep_comments(cli_value: int | None = None) -> int:
 
 
 @beartype
-def cache_key(pgn: str, k: int, color: bool | None) -> str:
+def cache_key(pgn: str, k: int, color: bool | None, model: str) -> str:
     """Clé de cache d'une partie.
 
     Args:
         pgn: PGN de la partie avant analyse.
         k: Nombre de moments demandés.
         color: Camp analysé (`None` pour les deux) : il change les moments.
+        model: Modèle OpenAI : un autre modèle donne d'autres commentaires.
 
     Returns:
-        Hachage hexadécimal du PGN, de K, du camp et de `PROMPT_VERSION`.
+        Hachage hexadécimal du PGN, de K, du camp, du modèle et de `PROMPT_VERSION`.
     """
-    raw = json.dumps([pgn, k, color, PROMPT_VERSION], ensure_ascii=False)
+    raw = json.dumps([pgn, k, color, model, PROMPT_VERSION], ensure_ascii=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -360,11 +353,8 @@ def _text_problem(text: str, dossiers: list[dict[str, Any]]) -> str | None:
 
 def _moment_problem(item: dict[str, Any], dossier: dict[str, Any]) -> str | None:
     """Premier défaut d'un commentaire de moment, ou None s'il est valide."""
-    if item.get("theme") not in THEMES or item.get("placement") not in (
-        "coup",
-        "variante",
-    ):
-        return "thème ou placement hors liste"
+    if item.get("theme") not in THEMES:
+        return "thème hors liste"
     if len(str(item.get("idee_cle", "")).split()) > IDEE_CLE_MAX_WORDS:
         return "idée clé trop longue"
     text = f"{item.get('commentaire', '')} {item.get('idee_cle', '')}"
@@ -414,8 +404,7 @@ def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] 
         accepted.append(
             {
                 **item,
-                "placement": item["placement"] if variante else "coup",
-                "variante": variante if item["placement"] == "variante" else None,
+                "variante": variante,
             }
         )
     problem = _text_problem(resume, dossiers)
@@ -473,20 +462,16 @@ def apply_comments(game: chess.pgn.Game, result: dict[str, Any]) -> None:
         node = nodes.get(item["ply"])
         if node is None or node.parent is None:
             continue
-        if item["placement"] == "variante" and item.get("variante"):
+        node.comment = item["commentaire"]
+        # Une seule variante : celle que cite le commentaire, pas l'analyse rapide.
+        for variation in list(node.parent.variations[1:]):
+            node.parent.remove_variation(variation)
+        if item.get("variante"):
             board = node.parent.board()
             moves = []
             for san in item["variante"]:
                 moves.append(board.push_san(san))
-            existing = next(
-                (v for v in node.parent.variations if v.move == moves[0]), None
-            )
-            if existing is not None:
-                existing.starting_comment = item["commentaire"]
-            else:
-                node.parent.add_line(moves, starting_comment=item["commentaire"])
-        else:
-            node.comment = item["commentaire"]
+            node.parent.add_line(moves, comment="Meilleure variante.")
     if result["resume"]:
         game.end().comment += f" - {result['resume']}"
 

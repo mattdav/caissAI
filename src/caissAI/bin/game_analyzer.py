@@ -707,12 +707,8 @@ def process_game(
         Game: The annotated game.
     """
     deep = comment and deep_comments > 0
-    cache_path = (
-        cache_dir
-        / f"{llm_comments.cache_key(str(game), deep_comments, player_color)}.json"
-        if deep and cache_dir is not None
-        else None
-    )
+    key = llm_comments.cache_key(str(game), deep_comments, player_color, openai_model)
+    cache_path = cache_dir / f"{key}.json" if deep and cache_dir is not None else None
     cached = llm_comments.load_cache(cache_path)
     opening_node = classify_opening(game, config_path / "lichess_eco.parquet")
     df_game = extract_game_data(opening_node)

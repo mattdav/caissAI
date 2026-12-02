@@ -192,9 +192,10 @@ adverse contrôlées par chaque camp, avantage d'espace).
 - `resolve_deep_comments(cli_value)` — CLI > `CAISSAI_DEEP_COMMENTS` > 4 ; `ValueError` si invalide.
 - `build_request`, `parse_response`, `request_comments` — requête Responses (schéma JSON strict,
   préfixe stable en `instructions`) ; `parse_response` rejette ligne illégale ou absente du dossier,
-  évaluation hors ±0,05, thème/placement invalide.
-- `cache_key`, `load_cache`, `save_cache` — un JSON par partie sous `<CAISSAI_DATA_DIR>/cache/`.
-- `apply_comments` — placement `coup` ou `variante`, résumé en fin de partie.
+  évaluation hors ±0,05, thème invalide.
+- `cache_key` (PGN, K, camp, modèle, version du prompt), `load_cache`, `save_cache` — un JSON par partie sous `<CAISSAI_DATA_DIR>/cache/`.
+- `apply_comments` — commentaire sur le coup joué, une seule variante (`lignes[0].pv`,
+  remplace la chiffrée), résumé en fin de partie.
 - `run_batch`, `finish_pending` — API Batch (`--batch`).
 - Exemple de référence : `config/commentaire_reference.txt` (ressource packagée).
 

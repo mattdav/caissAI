@@ -2,6 +2,7 @@
 
 import io
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,7 +42,6 @@ def _answer(body: dict[str, Any], edit: _Edit | None = None) -> str:
         cp = best["eval"]["cp"] / 100
         item = {
             "ply": dossier["demi_coup"],
-            "placement": "variante" if i == 0 else "coup",
             "commentaire": (
                 f"Que change ce coup ? Le moteur joue {dossier['coup']}{best['pv'][0]} "
                 f"({cp:+.2f})".replace(".", ",")
@@ -124,14 +124,57 @@ def test_un_seul_appel_par_partie(tmp_path: Path) -> None:
     assert llm.bodies[0]["text"]["format"]["strict"] is True
     assert pgn.count("Que change ce coup ?") == 4
     assert "Trois phrases." in pgn
-    # Le premier moment est posé en `variante` : sa variation porte le texte.
+
+
+def _moment_a_variante(pgn: str, dossiers: list[dict[str, Any]]) -> Any:
+    """Premier moment dont le meilleur coup diffère du coup joué, avec son nœud."""
     game = chess.pgn.read_game(io.StringIO(pgn))
     assert game is not None
-    assert any(
-        "Que change ce coup ?" in variation.starting_comment
-        for node in game.mainline()
-        for variation in node.variations[1:]
+    nodes = {node.ply(): node for node in game.mainline()}
+    for dossier in dossiers:
+        if dossier["stockfish"]["lignes"][0]["coup"] != dossier["coup_joue"]:
+            return dossier, nodes[dossier["demi_coup"]]
+    raise AssertionError("aucun moment avec un meilleur coup différent")
+
+
+def test_commentaire_sur_coup_joue(tmp_path: Path) -> None:
+    llm = _Llm()
+    pgn = _annotate(tmp_path, llm)
+    dossier, node = _moment_a_variante(pgn, _dossiers(llm.bodies[0]))
+    assert "Que change ce coup ?" in node.comment
+    assert node.parent is not None
+    for variation in node.parent.variations[1:]:
+        assert variation.starting_comment == ""
+
+
+def test_une_seule_variante(tmp_path: Path) -> None:
+    llm = _Llm()
+    pgn = _annotate(tmp_path, llm)
+    dossier, node = _moment_a_variante(pgn, _dossiers(llm.bodies[0]))
+    assert node.parent is not None
+    assert len(node.parent.variations) == 2
+    first = dossier["stockfish"]["lignes"][0]["pv"][0]
+    board = node.parent.board()
+    assert (
+        board.san(node.parent.variations[1].move).translate(llm_comments._TO_FRENCH)
+        == first
     )
+
+
+def test_consigne_neutre(tmp_path: Path) -> None:
+    config = Path(game_analyzer.__file__).parent.parent / "config"
+    game = chess.pgn.Game()
+    body = llm_comments.build_request(game, [], "gpt-4.1", config)
+    reference = (config / llm_comments.REFERENCE_FILE).read_text(encoding="utf-8")
+    for text in (body["instructions"], reference):
+        assert not re.search(r"\b(tu|ton|ta|tes)\b", text, re.IGNORECASE)
+    assert "placement" not in body["instructions"]
+
+
+def test_cache_par_modele() -> None:
+    a = llm_comments.cache_key("1. e4 *", 4, None, "gpt-4.1")
+    assert a == llm_comments.cache_key("1. e4 *", 4, None, "gpt-4.1")
+    assert a != llm_comments.cache_key("1. e4 *", 4, None, "gpt-5")
 
 
 def _rejet(tmp_path: Path, ajout: str) -> tuple[str, int]:
