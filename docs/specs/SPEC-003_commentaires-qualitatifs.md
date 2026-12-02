@@ -3,7 +3,7 @@ type: Spec
 id: SPEC-003
 title: "Commentaires qualitatifs sur les moments clés d'une partie"
 description: "Produire, pour 3 à 5 moments choisis par partie, un commentaire explicatif du niveau de ceux de la partie 316, en un seul appel LLM par partie."
-status: draft
+status: implemented
 superseded-by:
 work-item:
 tags: [python, chess, llm, commentaires, maia3]
@@ -160,7 +160,7 @@ module dédié (`bin/position_facts.py`).
   à commenter de la partie, qui remplace l'appel actuel de
   `summarise_game` et produit à la fois les K commentaires et le résumé en 3 phrases.
 - Sortie structurée (JSON imposé par schéma) : pour chaque moment, `ply`,
-  `placement` (`coup` ou `variante`), `commentaire`, `idee_cle` (12 mots maximum),
+  `commentaire`, `idee_cle` (12 mots maximum),
   `theme` (étiquette parmi une liste fermée, ex. `pion-isole`, `echange`,
   `cases-faibles`, `developpement`, `calcul`) ; puis `resume`.
 - Le préfixe du prompt (consignes, guide de style, exemple de référence tiré de la
@@ -168,7 +168,12 @@ module dédié (`bin/position_facts.py`).
   tête, pour bénéficier du cache de prompt automatique de l'API.
 - Consignes de rédaction imposées : question directrice d'abord ; ce que demandait la
   position ; ce que le coup change, en pièces et en cases ; une ligne moteur citée ;
-  une nuance si l'écart est faible. Français, tutoiement, 80 à 180 mots par moment.
+  une nuance si l'écart est faible. Français, formulation neutre (« les Blancs », « les Noirs », jamais « tu »), 80 à 180 mots par moment.
+- Placement : le commentaire est toujours posé sur le coup joué. Si le meilleur coup du
+  dossier diffère du coup joué, la seule variante posée après ce coup est sa ligne
+  (`stockfish.lignes[0].pv`, commentaire « Meilleure variante. »), qui remplace la
+  variante chiffrée de l'analyse rapide.
+- Cache : la clé tient compte du PGN, de K, du camp, du modèle et de la version du prompt.
 - Interdiction explicite : citer un coup, une ligne ou une évaluation absents du
   dossier de faits.
 - Option `--batch`, indépendante du point précédent : au lieu d'un appel immédiat par
