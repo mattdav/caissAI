@@ -22,7 +22,7 @@ from openai import OpenAI
 _log = logging.getLogger(__name__)
 
 # À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.
-PROMPT_VERSION: str = "2"
+PROMPT_VERSION: str = "3"
 REFERENCE_FILE: str = "commentaire_reference.txt"
 THEMES: tuple[str, ...] = (
     "pion-isole",
@@ -88,7 +88,7 @@ Tout ce qui se calcule l'a été avant (Stockfish, python-chess, Maia) et figure
 le dossier de faits de chaque moment. Rédiger à partir de ces faits, sans rien \
 calculer.
 
-Pour chaque moment, 80 à 180 mots, dans cet ordre :
+Pour chaque moment sans `question`, 80 à 180 mots, dans cet ordre :
 1. une question directrice tirée de la structure (le coup aide-t-il ou gêne-t-il \
 le plan ?), jamais un simple chiffre ;
 2. ce que demandait la position ;
@@ -97,6 +97,13 @@ cases trouées) ;
 4. une ligne moteur citée, pour le coup joué ou l'alternative ;
 5. une nuance honnête si l'écart est faible : « plus simple » ne veut pas dire \
 « bien meilleur ».
+Si le dossier contient une `question`, le joueur l'a posée sur ce coup : le \
+commentaire y répond explicitement, en 120 à 250 mots. Il dit d'abord, dans \
+l'absolu, ce que demandait la position ; puis il répond une à une aux hypothèses \
+du joueur contenues dans `texte`, et dit clairement quand elles sont fausses. Les \
+`lignes_du_joueur` sont celles que le joueur veut voir discutées : les citer \
+(coups du dossier, avec leur numéro de départ) et les juger avec leur `stockfish` \
+quand elles éclairent la réponse.
 Si le dossier contient un `coup_naturel`, expliquer ce qu'il néglige avant de dire ce \
 que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si \
 l'adversaire l'a jouée.
@@ -141,7 +148,14 @@ def _norm(san: str) -> str:
 
 
 # Clés du dossier portant des coups en SAN (voir `moments._dossier`).
-_SAN_KEYS = {"coup", "coup_joue", "derniers_coups", "pv", "ligne_de_refutation"}
+_SAN_KEYS = {
+    "coup",
+    "coup_joue",
+    "coups",
+    "derniers_coups",
+    "pv",
+    "ligne_de_refutation",
+}
 
 
 def _french(value: Any, key: str = "") -> Any:
@@ -291,6 +305,14 @@ def _lines(dossier: dict[str, Any]) -> list[tuple[chess.Board | None, list[str]]
         after_played.push_san(dossier["coup_joue"])
         lines.append((after_played, [dossier["punition"]["coup"]]))
     lines.append((None, dossier["derniers_coups"]))
+    for player_line in dossier.get("question", {}).get("lignes_du_joueur", []):
+        start = chess.Board(player_line["fen_depart"])
+        moves = player_line["coups"]
+        lines.append((start, moves))
+        lines.extend(
+            (start, [*moves, *ligne["pv"]])
+            for ligne in player_line["stockfish"]["lignes"]
+        )
     return lines
 
 

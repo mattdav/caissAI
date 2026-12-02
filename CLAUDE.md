@@ -56,6 +56,7 @@ src/caissAI/
 │   ├── moments.py           # Moments clés (score, sélection, dossiers de faits)
 │   ├── paths.py             # Résolution CAISSAI_DATA_DIR / CAISSAI_LOG_DIR / CAISSAI_PGN
 │   ├── position_facts.py    # Faits de position purs (FEN/coups en entrée)
+│   ├── questions.py         # Questions du joueur (balise Q:) et leurs lignes
 │   └── utils.py             # I/O PGN, parsing --games, helpers (get_es, get_advantage…)
 └── config/
     └── lichess_eco.parquet  # Base ECO Lichess, ressource packagée (jamais écrite)
@@ -72,6 +73,8 @@ référence livrée avec le code, jamais écrite à l'exécution.
 
 ```text
 annotator.comment_games_from_file() / comment_game_from_input_dir()
+  │  questions.read_questions()  (balise Q:, avant clean_game) ; l'analyse travaille sur
+  │  une copie nettoyée de la partie du joueur (utils.copy_game + clean_game)
   │
   ▼  game_analyzer.classify_opening()       -> Game   (headers ECO/Opening, commentaire dernier coup théorique)
   ▼  game_analyzer.extract_game_data()      -> DataFrame  (nœud, coup, ELO, coup forcé, coup zéro)
@@ -85,11 +88,12 @@ annotator.comment_games_from_file() / comment_game_from_input_dir()
   ▼  game_analyzer.get_comment()            -> str        (commentaire textuel en français)
   ▼  game_analyzer.df_to_pgn()              -> Game       (reconstruction : NAGs, commentaires, variations)
        └─ comment_end()                     -> str        (commentaire sur le dernier nœud)
-  ▼  llm_comments (K>0, opt.)               -> Game       (1 appel : commentaires des K moments + résumé ; cache)
+  ▼  llm_comments (K>0 ou questions, opt.)  -> Game       (1 appel : commentaires des K moments + questions + résumé ; cache)
   ▼  game_analyzer.summarise_game() (K=0)   -> Game       (appel GPT, synthèse 3 phrases en commentaire final)
+  ▼  utils.merge_annotations()              -> Game       (annotations de caissAI ajoutées à la partie du joueur)
   │
   ▼
-PGN annoté
+PGN du joueur annoté
 ```
 
 ### Formule Oracle — Espérance de gain (`utils.get_es`)
@@ -186,6 +190,19 @@ semi-ouvertes, cases trouées), `square_control` (attaquants/défenseurs),
 `recapture_choice` (choix de reprise), `lost_support` (défenseurs et cases de
 retraite perdus après un coup), `piece_facts` (fous bloqués, pièces non défendues), `space` (cases de la moitié
 adverse contrôlées par chaque camp, avantage d'espace).
+
+### `bin/questions.py`
+
+- `read_questions(game) -> list[Question]` — commentaires de la ligne principale
+  qui commencent par `Q:` ; `Q:` hors ligne principale ignoré (avertissement).
+  Chaque `Question` porte ses `lignes` (`PlayerLine`) : variantes du coup et de la
+  réponse adverse, ligne principale seule, `PLAYER_LINES_MAX = 3`.
+- `moments.build_moments(..., questions=)` — un coup questionné est toujours un
+  moment (tous camps, même tactique ou plié), hors quota K ; `question` dans le
+  dossier (`texte`, `lignes_du_joueur` analysées en MultiPV 3). `process_game` remonte
+  le départ de l'analyse jusqu'au coup questionné si l'ouverture théorique le couvre.
+- `utils.merge_annotations` — le PGN produit part de la partie du joueur (commentaire
+  suivi de celui de caissAI par ` — `, NAG et variantes du joueur prioritaires).
 
 ### `bin/llm_comments.py`
 

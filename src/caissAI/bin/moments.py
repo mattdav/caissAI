@@ -5,6 +5,7 @@ appelé que sur les positions des moments retenus.
 """
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +26,10 @@ from .position_facts import (
     space,
     square_control,
 )
+from .questions import PlayerLine, Question
 from .utils import get_es
+
+_log = logging.getLogger(__name__)
 
 # Nombre maximal de moments retenus par partie.
 MOMENTS_K: int = 6
@@ -483,10 +487,76 @@ def _control(fens: dict[str, str], squares: list[str], color: bool) -> dict[str,
     }
 
 
+def _engine_lines(
+    board: Board, infos: list[Any], elo: int, color: bool
+) -> list[dict[str, Any]]:
+    """Lignes MultiPV de Stockfish : coup, évaluation, variante, profondeur."""
+    return [
+        {
+            "coup": board.san(info["pv"][0]),
+            "eval": _eval(info["score"], elo, color),
+            "pv": _san_line(board, info["pv"]),
+            "profondeur": info.get("depth"),
+        }
+        for info in infos
+    ]
+
+
+def _line_dossier(
+    line: PlayerLine,
+    start: Board,
+    engine: SimpleEngine,
+    elo: int,
+    color: bool,
+) -> dict[str, Any]:
+    """Dossier d'une ligne du joueur : coups et analyse de sa position finale."""
+    end = start.copy()
+    for move in line.moves:
+        end.push(move)
+    infos = (
+        []
+        if end.is_game_over()
+        else engine.analyse(
+            end, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
+        )
+    )
+    return {
+        "depart": _label(line.ply),
+        "fen_depart": start.fen(),
+        "coups": _san_line(start, line.moves, len(line.moves)),
+        "fen_finale": end.fen(),
+        "stockfish": {"lignes": _engine_lines(end, infos, elo, color)},
+    }
+
+
+def _question_dossier(
+    question: Question,
+    board: Board,
+    played: Move,
+    engine: SimpleEngine,
+    elo: int,
+) -> dict[str, Any]:
+    """Question du joueur et analyse de ses lignes (point de vue du camp au trait)."""
+    after_played = board.copy()
+    after_played.push(played)
+    lines = [
+        _line_dossier(
+            line,
+            board if line.ply == board.ply() + 1 else after_played,
+            engine,
+            elo,
+            board.turn,
+        )
+        for line in question.lignes
+    ]
+    return {"texte": question.texte, "lignes_du_joueur": lines}
+
+
 def _dossier(
     df: pd.DataFrame,
     moment: dict[str, Any],
     engine: SimpleEngine,
+    question: Question | None = None,
 ) -> dict[str, Any]:
     """Construit le dossier de faits d'un moment (Stockfish MultiPV et menace)."""
     row = df.iloc[moment["row"]]
@@ -499,15 +569,7 @@ def _dossier(
     infos = engine.analyse(
         board, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
     )
-    lines = [
-        {
-            "coup": board.san(info["pv"][0]),
-            "eval": _eval(info["score"], elo, color),
-            "pv": _san_line(board, info["pv"]),
-            "profondeur": info.get("depth"),
-        }
-        for info in infos
-    ]
+    lines = _engine_lines(board, infos, elo, color)
     best: Move = infos[0]["pv"][0]
     after_played = board.copy()
     after_played.push(played)
@@ -596,6 +658,8 @@ def _dossier(
     }
     if "erreur" in moment["signals"]:
         dossier["punition"] = _punishment(row, board, elo, color)
+    if question is not None:
+        dossier["question"] = _question_dossier(question, board, played, engine, elo)
     return dossier
 
 
@@ -630,6 +694,33 @@ def _structure_differs(dossier: dict[str, Any]) -> bool:
     return bool(pieces["coup_joue"] != pieces["meilleur_coup"])
 
 
+def _asked_moments(
+    df: pd.DataFrame,
+    questions: list[Question],
+    candidates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Moments des coups questionnés, quels que soient leurs signaux et le camp."""
+    rows = {node.ply(): i for i, node in enumerate(df["node"])}
+    by_ply = {c["ply"]: c for c in candidates}
+    asked = []
+    for question in questions:
+        if question.ply not in rows:
+            _log.warning(
+                "Question ignorée : le demi-coup %d n'est pas analysé", question.ply
+            )
+            continue
+        moment = by_ply.get(question.ply) or {
+            "ply": question.ply,
+            "color": bool(question.ply % 2),
+            "row": rows[question.ply],
+            "score": 0.0,
+            "signals": [],
+            "bonus": [],
+        }
+        asked.append({**moment, "signals": sorted({*moment["signals"], "question"})})
+    return asked
+
+
 @beartype
 def build_moments(
     df: pd.DataFrame,
@@ -637,6 +728,7 @@ def build_moments(
     color: bool | None = None,
     k: int = MOMENTS_K,
     annotated: set[int] | None = None,
+    questions: list[Question] | None = None,
 ) -> list[dict[str, Any]]:
     """Sélectionne les moments clés et construit leurs dossiers de faits.
 
@@ -644,23 +736,38 @@ def build_moments(
         df: DataFrame de `process_game` après `get_nags`.
         engine_path: Chemin de l'exécutable Stockfish.
         color: Camp du joueur analysé (`True` = blancs), `None` pour les deux.
-        k: Nombre maximal de moments (`0` : aucun, Stockfish n'est pas lancé).
+        k: Nombre maximal de moments hors questions (`0` : aucun, Stockfish n'est
+            pas lancé sans question).
         annotated: Demi-coups annotés dans le PGN source (voir `annotated_plies`).
+        questions: Questions du joueur (voir `questions.read_questions`). Un coup
+            questionné est toujours un moment, sans tenir compte de `color` ; les
+            questions ne comptent pas dans `k`, mais le complètent : la sélection
+            automatique ajoute des moments jusqu'à `k` au total.
 
     Returns:
         Un dossier de faits par moment retenu, dans l'ordre de la partie.
-        Stockfish analyse au plus `CANDIDATES_FACTOR` × `k` positions ; le bonus
-        de structure est ajouté après analyse, puis les `k` meilleures sont gardées.
+        Stockfish analyse au plus `CANDIDATES_FACTOR` × (moments à ajouter)
+        positions ; le bonus de structure est ajouté après analyse, puis les
+        meilleures sont gardées.
     """
+    scored = score_plies(df, color, annotated)
+    asked = _asked_moments(df, questions or [], scored)
+    asked_plies = {m["ply"] for m in asked}
+    remaining = max(k - len(asked), 0)
     candidates = select_moments(
-        score_plies(df, color, annotated), CANDIDATES_FACTOR * k
+        [c for c in scored if c["ply"] not in asked_plies],
+        CANDIDATES_FACTOR * remaining,
     )
-    if not candidates or k == 0:
+    if not asked and not candidates:
         return []
+    by_ply = {q.ply: q for q in questions or []}
     engine = SimpleEngine.popen_uci(str(engine_path))
     try:
         engine.configure(_ENGINE_OPTIONS)
-        dossiers = {c["ply"]: _dossier(df, c, engine) for c in candidates}
+        dossiers = {
+            c["ply"]: _dossier(df, c, engine, by_ply.get(c["ply"]))
+            for c in [*asked, *candidates]
+        }
     finally:
         engine.quit()
     for cand in candidates:
@@ -669,7 +776,8 @@ def build_moments(
             cand["bonus"] = [*cand["bonus"], "structure"]
         dossiers[cand["ply"]]["score"] = round(cand["score"], 3)
         dossiers[cand["ply"]]["bonus"] = cand["bonus"]
-    return [dossiers[m["ply"]] for m in select_moments(candidates, k)]
+    chosen = [*asked, *select_moments(candidates, remaining)]
+    return [dossiers[m["ply"]] for m in sorted(chosen, key=lambda m: m["ply"])]
 
 
 @beartype

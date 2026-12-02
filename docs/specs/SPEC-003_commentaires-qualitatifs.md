@@ -192,6 +192,35 @@ module dédié (`bin/position_facts.py`).
   K + version du prompt) : relancer caissAI sur une partie déjà traitée ne rappelle
   pas l'API.
 
+### Questions du joueur
+
+Décision de Matthieu du 2026-12-02 (CAI-007) : une question écrite par le joueur dit
+où sa compréhension décroche, ce qu'aucune sélection automatique ne devine.
+
+- Une question est le commentaire d'un coup de la ligne principale qui commence par
+  `Q:` (espaces en tête ignorés) ; son texte va de `Q:` exclu à la fin du commentaire.
+  Une balise hors de la ligne principale est ignorée, avec un avertissement.
+  Les questions sont relevées avant `clean_game`.
+- Les lignes du joueur sont les variantes attachées au coup questionné (alternatives
+  au coup, puis à la réponse adverse), ligne principale seule, `PLAYER_LINES_MAX = 3`.
+  Stockfish analyse leur position finale (MultiPV 3, `DOSSIER_DEPTH`). Le dossier porte
+  `question` : `{"texte", "lignes_du_joueur": [{"depart", "fen_depart", "coups",
+  "fen_finale", "stockfish"}]}`. La vérification accepte chaque ligne du joueur et
+  chaque ligne prolongée par un PV de sa position finale.
+- Un coup questionné est toujours un moment (tous camps, même tactique ou dans une
+  partie pliée). Les questions ne comptent pas dans K : au moins K questions, seules
+  elles sont commentées ; sinon la sélection complète jusqu'à K. `--deep-comments 0` :
+  seules les questions. `--no-comment` : aucun appel, questions conservées sans réponse.
+- Le commentaire d'un moment questionné répond explicitement (120 à 250 mots) : ce que
+  demandait la position, puis les hypothèses du joueur une à une, en disant quand elles
+  sont fausses. Il est ajouté à la question, séparé par ` — `. `PROMPT_VERSION` 3.
+- Le PGN produit part de la partie du joueur : ses commentaires, NAGs et variantes sont
+  conservés, ceux de caissAI s'y ajoutent (commentaire après celui du joueur, NAG sur un
+  coup non annoté, variante si aucune ne commence par le même coup). Une sortie de
+  caissAI (`Annotator` = `CaïssAI`) n'est pas réannotée.
+- Le cache est calculé sur le PGN source avec ses commentaires et variantes : une
+  question modifiée l'invalide.
+
 ## NAGs positifs : critères proposés
 
 Les NAGs négatifs reposent sur des règles d'évaluation fiables. Les NAGs positifs

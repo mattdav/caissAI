@@ -128,6 +128,75 @@ def clean_game(game: Game) -> Game:
 
 
 @beartype
+def copy_game(game: Game) -> Game:
+    """Copie indépendante d'une partie, commentaires et variantes compris.
+
+    Args:
+        game: La partie à copier.
+
+    Returns:
+        Une partie identique, sans nœud partagé avec `game`.
+    """
+    copied = read_game(io.StringIO(str(game)))
+    assert copied is not None
+    return copied
+
+
+def _join_comments(player: str, caissai: str) -> str:
+    """Commentaire du joueur suivi de celui de caissAI, séparés par ` — `."""
+    if not player.strip() or not caissai.strip():
+        return player if player.strip() else caissai
+    return f"{player.strip()} — {caissai.strip()}"
+
+
+def _graft(parent: GameNode, line: GameNode) -> None:
+    """Ajoute à `parent` la ligne principale de la variante qui commence à `line`."""
+    node = parent
+    for step in (line, *line.mainline()):
+        assert step.move is not None
+        node = node.add_variation(
+            step.move,
+            comment=step.comment,
+            starting_comment=step.starting_comment,
+            nags=step.nags,
+        )
+
+
+@beartype
+def merge_annotations(source: Game, annotated: Game) -> Game:
+    """Ajoute les annotations de caissAI à la partie du joueur, qui est conservée.
+
+    Un commentaire du joueur est suivi de celui de caissAI (` — `). Un NAG du
+    joueur est conservé : celui de caissAI ne se pose que sur un coup non annoté.
+    Une variante de caissAI n'est ajoutée que si aucune variante existante ne
+    commence par le même coup.
+
+    Args:
+        source: La partie du joueur, modifiée en place.
+        annotated: La partie annotée par caissAI à partir de la ligne principale
+            nettoyée de `source`.
+
+    Returns:
+        `source`, avec les en-têtes calculés (ECO, Opening…) et les annotations.
+    """
+    for key, value in annotated.headers.items():
+        source.headers[key] = value
+    for mine, theirs in zip(source.mainline(), annotated.mainline(), strict=False):
+        if mine.move != theirs.move:
+            break
+        mine.comment = _join_comments(mine.comment, theirs.comment)
+        if not mine.nags:
+            mine.nags = set(theirs.nags)
+        assert mine.parent is not None and theirs.parent is not None
+        known = {sibling.move for sibling in mine.parent.variations}
+        for variation in theirs.parent.variations[1:]:
+            if variation.move not in known:
+                _graft(mine.parent, variation)
+                known.add(variation.move)
+    return source
+
+
+@beartype
 def clean_previous_variations(node: GameNode) -> GameNode:
     """Clean a all previous variations from a specific node.
 

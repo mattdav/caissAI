@@ -22,6 +22,7 @@ Do not manually edit the generated sections.
 
 ### Feat
 
+- questions du joueur : balise `Q:` en commentaire d'un coup, réponse du LLM sur ce coup (hors quota K), lignes du joueur (variantes) analysées et citables ; **changement de comportement : le PGN produit part de la partie du joueur et conserve ses commentaires, NAGs et variantes** ; une partie dont l'en-tête `Annotator` vaut `CaïssAI` est ignorée (CAI-007)
 - commentaires qualitatifs : un appel LLM par partie (K moments + résumé), sortie vérifiée, cache, `--deep-comments`, `--batch`, `CAISSAI_DEEP_COMMENTS` (SPEC-003, CAI-006)
 - commentaires qualitatifs : commentaire toujours sur le coup joué, une seule variante (celle du commentaire), formulation neutre, modèle dans la clé de cache (CAI-006)
 - option `--moments-json` : sélection des moments clés et dossiers de faits (SPEC-003, CAI-005)
