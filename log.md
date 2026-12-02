@@ -14,3 +14,11 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-11-20
 
 - CAI-005 : sélection des moments clés et dossiers de faits (`bin/position_facts.py`, `bin/moments.py`, option `--moments-json`), sans appel LLM. Première moitié de SPEC-003. Sélection révisée : erreurs tactiques et parties pliées écartées, bonus positionnels, `punition`. Révision 2026-11-26 : signal `annotation`, horizon tactique de 6 demi-coups, fait d'espace, K = 6.
+
+## 2026-11-26
+
+- CAI-006 : commentaires qualitatifs en un appel LLM par partie (`bin/llm_comments.py`, options `--deep-comments` et `--batch`, variable `CAISSAI_DEEP_COMMENTS`), sortie vérifiée localement, cache par partie. Seconde moitié de SPEC-003, passée en `implemented`.
+
+## 2026-12-02
+
+- CAI-006 : retour de recette R1 : commentaire sur le coup joué (champ `placement` supprimé), une seule variante par moment, consigne et exemple de référence neutres (`PROMPT_VERSION` 2), modèle ajouté à la clé de cache. SPEC-003 § 3 mise à jour.
