@@ -14,6 +14,7 @@ Submodules
 
    caissAI.bin.annotator
    caissAI.bin.game_analyzer
+   caissAI.bin.llm_comments
    caissAI.bin.moments
    caissAI.bin.paths
    caissAI.bin.position_facts
