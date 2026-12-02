@@ -97,7 +97,8 @@ def read_questions(game: Game) -> list[Question]:
     Examples:
         >>> import io
         >>> from chess.pgn import read_game
-        >>> g = read_game(io.StringIO("1. e4 {Q: pourquoi ?} (1. d4 {Q: ignorée}) e5 *"))
+        >>> pgn = "1. e4 {Q: pourquoi ?} (1. d4 {Q: ignorée}) e5 *"
+        >>> g = read_game(io.StringIO(pgn))
         >>> [(q.ply, q.texte) for q in read_questions(g)]
         [(1, 'pourquoi ?')]
         >>> [line.moves[0].uci() for line in read_questions(g)[0].lignes]
@@ -115,5 +116,7 @@ def read_questions(game: Game) -> list[Question]:
         if id(node) in mainline:
             found.append(Question(node.ply(), texte, _player_lines(node)))
         else:
-            _log.warning("Balise Q: ignorée hors de la ligne principale : %s", _label(node))
+            _log.warning(
+                "Balise Q: ignorée hors de la ligne principale : %s", _label(node)
+            )
     return sorted(found, key=lambda question: question.ply)

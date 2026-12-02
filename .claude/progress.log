@@ -116,3 +116,11 @@ Points ouverts (reportés au rapport final utilisateur) :
   - tests/unit/test_llm_comments.py
 
 ---
+
+## Session du 2026-12-02 21:31 — CAI-007
+
+**Fichiers modifiés :**
+  - src/caissAI/bin/questions.py
+  - tests/unit/test_questions.py
+
+---
