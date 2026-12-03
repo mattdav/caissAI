@@ -18,9 +18,9 @@ from openai import OpenAI
 from caissAI.bin import annotator, game_analyzer, llm_comments
 from tests.unit.test_moments import (
     _PGN_316,
+    _fake_engine,
     _fake_evaluate,
     _fake_move_probs,
-    _FakeEngine,
 )
 
 _MARKER = "Dossiers de faits des moments à commenter :\n"
@@ -83,7 +83,7 @@ def _annotate(
         patch.object(game_analyzer, "get_move_probs", _fake_move_probs),
         patch.object(game_analyzer, "evaluate_game", _fake_evaluate),
         patch.object(
-            chess.engine.SimpleEngine, "popen_uci", return_value=_FakeEngine()
+            chess.engine.SimpleEngine, "popen_uci", return_value=_fake_engine()
         ),
         patch.object(llm.client.responses, "create", side_effect=llm.create),
     ):

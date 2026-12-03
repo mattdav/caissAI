@@ -108,6 +108,11 @@ Points ouverts (reportés au rapport final utilisateur) :
 
 ---
 
+## Session du 2026-11-26 19:20 — CAI-004
+
+**Fichiers modifiés :**
+  - src/caissAI/bin/nags.py
+  - tests/unit/test_game_analyzer.py
 ## Session du 2026-11-26 07:31 — CAI-006
 
 **Fichiers modifiés :**
