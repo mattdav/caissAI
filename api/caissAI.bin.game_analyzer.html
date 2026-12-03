@@ -147,6 +147,32 @@ a comment of the last theoretical game.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.game_analyzer.evaluate_candidates">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">evaluate_candidates</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">maia2_model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#evaluate_candidates"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.evaluate_candidates" title="Link to this definition"></a></dt>
+<dd><p>Add the <cite>trap</cite> and <cite>brilliance</cite> columns, only evaluated for candidates.</p>
+<p>A move is a <cite>!?</cite> candidate if it is not forced, not the best move and not a
+mistake. It is a <cite>!!</cite> candidate if it is not forced and is the best move
+or nearly so. Other moves keep None in both columns.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>df</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataFrame</span></code></span>) – The output of <cite>_build_analysis_columns</cite>.</p></li>
+<li><p><strong>engine_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Path to the engine.</p></li>
+<li><p><strong>maia2_model</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">MAIA2Model</span></code></span>) – The Maia2 model, for the position after the
+best move.</p></li>
+<li><p><strong>workers</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Number of CPU workers to use in parallel.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The dataframe with the two columns added.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataFrame</span></code></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.game_analyzer.evaluate_game">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">evaluate_game</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df_game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">workers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#evaluate_game"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.evaluate_game" title="Link to this definition"></a></dt>
 <dd><p>Process each node of the game to get its evaluations.</p>
@@ -180,7 +206,8 @@ a comment of the last theoretical game.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A dictionary containing the absolute two best variations and their score.</p>
+<dd class="field-even"><p>A dictionary containing the best variation, its score and the best
+move of the quick analysis (<cite>quick_best_move</cite>).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]</span></p>
@@ -211,20 +238,13 @@ move of the game.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.game_analyzer.get_comment">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">get_comment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">player_elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_proba</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">likeliest_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_likeliest_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_likeliest_move_proba</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nag_dict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#get_comment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.get_comment" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">get_comment</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">node</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nag_dict</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#get_comment"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.get_comment" title="Link to this definition"></a></dt>
 <dd><p>Generate a comment for an annotated move according to its specificities.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>node</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">GameNode</span></code></span>) – The node to comment.</p></li>
-<li><p><strong>player_elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The player’s ELO.</p></li>
-<li><p><strong>played_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – The probability the player had to play</p></li>
-<li><p><strong>move.</strong> (<em>play the next</em>)</p></li>
 <li><p><strong>played_move_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code></span>) – The score position after the move.</p></li>
-<li><p><strong>likeliest_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Move</span></code></span>) – The likeliest move the player had to play.</p></li>
-<li><p><strong>next_likeliest_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Move</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – The likeliest move his opponent had to play.</p></li>
-<li><p><strong>next_likeliest_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – The probability his opponent had to</p></li>
-<li><p><strong>move.</strong></p></li>
 <li><p><strong>nag_dict</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]</span>) – The dictionary containing the NAG infos.</p></li>
 </ul>
 </dd>
@@ -271,7 +291,8 @@ according to the engine and the position’s complexity.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The dataframe with added infos.</p>
+<dd class="field-even"><p>The dataframe with added infos, among them <cite>move_probs</cite>,
+the full distribution <cite>{UCI move: probability}</cite> of each position.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataFrame</span></code></span></p>
@@ -281,8 +302,8 @@ according to the engine and the position’s complexity.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.game_analyzer.get_nags">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">get_nags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">is_forced</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_zeroing</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">two_moves_before_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_proba</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">after_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">after_likeliest_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_likeliest_move_proba</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">next_likeliest_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">player_elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opponent_elo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#get_nags"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.get_nags" title="Link to this definition"></a></dt>
-<dd><p>Compare the player’s move performance with the best one and the likeliest one.
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">get_nags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">is_forced</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">two_moves_before_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">before_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">after_move_score</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">player_elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">brilliance</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#get_nags"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.get_nags" title="Link to this definition"></a></dt>
+<dd><p>Compare the player’s move performance with the best one.
 We use the two following references to classify a move.
 First the expected score delta between two moves as defined by chess.com :
 <a class="reference external" href="https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc">https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc</a>
@@ -294,18 +315,9 @@ A mistake reduces the player’s advantage by a magnitude of at least 2 and
 its expected score by at least 0.1.
 A blunder reduces the player’s advantage by a magnitude of 3 or more and
 its expected score by at least 0.2.
-A move is defined as brillant if :</p>
-<blockquote>
-<div><ul class="simple">
-<li><p>the player’s expected score compared with the likeliest’s move expected score
-is greater than 0.2.</p></li>
-<li><p>the player’s avantage compared with the likeliest’s move advantage
-is better by at least 3 magnitude.</p></li>
-<li><p>the resulting position is good (expected score &gt; 0.5).</p></li>
-<li><p>the move had a probability of being played of less than 0.2.</p></li>
-<li><p>A capture or a move pawn (zeroing).</p></li>
-</ul>
-</div></blockquote>
+A move is defined as brilliant (<cite>!!</cite>, see <cite>nags.is_brilliant</cite>, Stockfish only)
+if it is nearly the best move, nearly the only one, leads to a good result and
+is objectively difficult (sacrifice, quiet move, found late by the engine).</p>
 <p>A move is defined as good if :</p>
 <blockquote>
 <div><ul class="simple">
@@ -313,34 +325,25 @@ is better by at least 3 magnitude.</p></li>
 <li><p>the player’s avantage magnitude improved by at least 2.</p></li>
 </ul>
 </div></blockquote>
-<p>A move is defined as interesting if :</p>
-<blockquote>
-<div><ul class="simple">
-<li><p>the resulting position is good (expected score &gt; 0.5).</p></li>
-<li><p>the resulting position’s likeliest move for the opponent is a mistake
-or a blunder and has a probability of being played higher than 0.33.</p></li>
-</ul>
-</div></blockquote>
+<p>A move is defined as speculative (<cite>!?</cite>, see <cite>nags.is_speculative</cite>) if it is
+not a mistake and makes the opponent likely to go wrong (<cite>P_err</cite>) because
+of the move itself.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>is_forced</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – True if the move is forced.</p></li>
-<li><p><strong>is_zeroing</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span>) – True if the move is a capture or a move pawn.</p></li>
 <li><p><strong>two_moves_before_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code></span>) – The position’s evaluation last time</p></li>
 <li><p><strong>played.</strong> (<em>the current player</em>)</p></li>
 <li><p><strong>before_move_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code></span>) – The position’s evaluation before the</p></li>
 <li><p><strong>moved.</strong> (<em>current player</em>)</p></li>
-<li><p><strong>played_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – The probability of the player’s move</p></li>
 <li><p><strong>after_move_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code></span>) – The position’s evaluation after the</p></li>
 <li><p><strong>moved.</strong></p></li>
-<li><p><strong>after_likeliest_move_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code></span>) – The position’s evaluation if the</p></li>
-<li><p><strong>move.</strong> (<em>next player plays the likeliest</em>)</p></li>
-<li><p><strong>next_likeliest_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – The probability the current player’s</p></li>
-<li><p><strong>move.</strong></p></li>
-<li><p><strong>next_likeliest_move_score</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">PovScore</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – The position’s evaluation if the</p></li>
-<li><p><strong>move.</strong></p></li>
 <li><p><strong>player_elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – The player’s ELO.</p></li>
-<li><p><strong>opponent_elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – His opponent ELO.</p></li>
+<li><p><strong>trap</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Trap" title="caissAI.bin.nags.Trap"><code class="xref py py-class docutils literal notranslate"><span class="pre">Trap</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – The opponent’s replies after the played move</p></li>
+<li><p><strong>move</strong> (<em>and after the best</em>)</p></li>
+<li><p><strong>candidate.</strong> (<em>None if the move is not a</em>)</p></li>
+<li><p><strong>brilliance</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Brilliance" title="caissAI.bin.nags.Brilliance"><code class="xref py py-class docutils literal notranslate"><span class="pre">Brilliance</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – The Stockfish facts of the move,</p></li>
+<li><p><strong>candidate.</strong></p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -372,10 +375,34 @@ accordingly.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>The defined depth to use for further analysis.</p>
+<dd class="field-even"><p>The defined depth to use for further analysis and
+the best move of the quick analysis (first time).</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span></p>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Move</span></code>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.game_analyzer.process_candidate">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.game_analyzer.</span></span><span class="sig-name descname"><span class="pre">process_candidate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">candidate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/game_analyzer.html#process_candidate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.game_analyzer.process_candidate" title="Link to this definition"></a></dt>
+<dd><p>Evaluate a candidate move with Stockfish.</p>
+<p>The replies after the best move are only evaluated if the replies after the
+played move already pass the absolute and relative thresholds of <cite>!?</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>candidate</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">_Candidate</span></code></span>) – The move and its context.</p></li>
+<li><p><strong>engine_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Path to the engine.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The <cite>Trap</cite> (None if not a <cite>!?</cite> candidate) and the <cite>Brilliance</cite>
+(None if not a <cite>!!</cite> candidate).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Trap" title="caissAI.bin.nags.Trap"><code class="xref py py-class docutils literal notranslate"><span class="pre">Trap</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code>, <a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Brilliance" title="caissAI.bin.nags.Brilliance"><code class="xref py py-class docutils literal notranslate"><span class="pre">Brilliance</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code>]</span></p>
 </dd>
 </dl>
 </dd></dl>

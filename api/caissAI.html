@@ -101,6 +101,7 @@
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.classify_opening"><code class="docutils literal notranslate"><span class="pre">classify_opening()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.comment_end"><code class="docutils literal notranslate"><span class="pre">comment_end()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.df_to_pgn"><code class="docutils literal notranslate"><span class="pre">df_to_pgn()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_candidates"><code class="docutils literal notranslate"><span class="pre">evaluate_candidates()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_game"><code class="docutils literal notranslate"><span class="pre">evaluate_game()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_position"><code class="docutils literal notranslate"><span class="pre">evaluate_position()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.extract_game_data"><code class="docutils literal notranslate"><span class="pre">extract_game_data()</span></code></a></li>
@@ -109,6 +110,7 @@
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.get_move_probs"><code class="docutils literal notranslate"><span class="pre">get_move_probs()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.get_nags"><code class="docutils literal notranslate"><span class="pre">get_nags()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.get_position_depth"><code class="docutils literal notranslate"><span class="pre">get_position_depth()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_candidate"><code class="docutils literal notranslate"><span class="pre">process_candidate()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_game"><code class="docutils literal notranslate"><span class="pre">process_game()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_row"><code class="docutils literal notranslate"><span class="pre">process_row()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.summarise_game"><code class="docutils literal notranslate"><span class="pre">summarise_game()</span></code></a></li>
@@ -140,6 +142,20 @@
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.moments.html#caissAI.bin.moments.score_plies"><code class="docutils literal notranslate"><span class="pre">score_plies()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.moments.html#caissAI.bin.moments.select_moments"><code class="docutils literal notranslate"><span class="pre">select_moments()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.bin.moments.html#caissAI.bin.moments.write_moments_json"><code class="docutils literal notranslate"><span class="pre">write_moments_json()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="caissAI.bin.nags.html">caissAI.bin.nags module</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Brilliance"><code class="docutils literal notranslate"><span class="pre">Brilliance</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Replies"><code class="docutils literal notranslate"><span class="pre">Replies</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.Trap"><code class="docutils literal notranslate"><span class="pre">Trap</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.brilliance_facts"><code class="docutils literal notranslate"><span class="pre">brilliance_facts()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.is_brilliant"><code class="docutils literal notranslate"><span class="pre">is_brilliant()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.is_speculative"><code class="docutils literal notranslate"><span class="pre">is_speculative()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.losing_replies"><code class="docutils literal notranslate"><span class="pre">losing_replies()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.p_err"><code class="docutils literal notranslate"><span class="pre">p_err()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.passes_p_err_thresholds"><code class="docutils literal notranslate"><span class="pre">passes_p_err_thresholds()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.reply_es"><code class="docutils literal notranslate"><span class="pre">reply_es()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.nags.html#caissAI.bin.nags.static_exchange"><code class="docutils literal notranslate"><span class="pre">static_exchange()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="caissAI.bin.paths.html">caissAI.bin.paths module</a><ul>

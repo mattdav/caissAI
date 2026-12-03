@@ -1,0 +1,7 @@
+caissAI.bin.nags module
+=======================
+
+.. automodule:: caissAI.bin.nags
+   :members:
+   :show-inheritance:
+   :undoc-members:

@@ -1,0 +1,446 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.bin.nags &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">caissAI</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">caissAI.bin.nags</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for caissAI.bin.nags</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Critères des NAGs positifs `!?` et `!!` (SPEC-003, « NAGs positifs »).</span>
+
+<span class="sd">Les fonctions de décision sont pures (évaluations et distributions en entrée).</span>
+<span class="sd">Les fonctions qui interrogent Stockfish (`reply_es`, `brilliance_facts`) ne sont</span>
+<span class="sd">appelées que pour les coups candidats.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">chess</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">chess.engine</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span><span class="p">,</span> <span class="n">Move</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_es</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Seuils de SPEC-003, à calibrer sur `mes parties.pgn` après CAI-003</span>
+<span class="c1"># ---------------------------------------------------------------------------</span>
+
+<span class="c1"># `!?` : le coup n&#39;est pas une erreur (perte d&#39;ES maximale vs le meilleur coup).</span>
+<span class="n">SPECULATIVE_LOSS_MAX</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="c1"># `!?` : `P_err(après le coup) − P_err(après le meilleur coup)` minimal.</span>
+<span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span>
+<span class="c1"># `!?` : seuil absolu sur `P_err(après le coup)`.</span>
+<span class="n">SPECULATIVE_P_ERR_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.40</span>
+<span class="c1"># `!?` : la réponse la plus probable, si elle perd, vaut ce multiple de la 2e.</span>
+<span class="n">SPECULATIVE_RATIO_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="c1"># Une réponse est perdante si elle perd au moins cet ES vs la meilleure réponse…</span>
+<span class="n">REPLY_LOSS_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span>
+<span class="c1"># … et loufoque (écartée de `P_err`) si elle perd cet ES ou plus.</span>
+<span class="n">REPLY_LOSS_SILLY</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.30</span>
+<span class="c1"># `!!` : écart d&#39;ES maximal avec le meilleur coup.</span>
+<span class="n">BRILLIANT_BEST_TOLERANCE</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.02</span>
+<span class="c1"># `!!` : écart d&#39;ES minimal avec le 2e meilleur coup (coup quasi unique).</span>
+<span class="n">BRILLIANT_UNIQUE_GAP_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.15</span>
+<span class="c1"># `!!` : ES minimal après le coup…</span>
+<span class="n">BRILLIANT_RESULT_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
+<span class="c1"># … ou gain minimal sur le 2e meilleur coup (position sauvée).</span>
+<span class="n">BRILLIANT_RESCUE_GAIN_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.20</span>
+<span class="c1"># Profondeur des analyses Stockfish des coups candidats.</span>
+<span class="n">CANDIDATE_DEPTH</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span>
+
+<span class="n">_MATE_SCORE</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100000</span>
+<span class="n">_EPSILON</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1e-9</span>
+<span class="n">_PIECE_VALUES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">PAWN</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">KNIGHT</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">BISHOP</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">ROOK</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">QUEEN</span><span class="p">:</span> <span class="mi">9</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">KING</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="Replies">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.Replies">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Replies</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Réponses adverses après un coup.&quot;&quot;&quot;</span>
+
+    <span class="c1">#: Distribution Maia ``{coup UCI: probabilité}`` de l&#39;adversaire.</span>
+    <span class="n">probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+    <span class="c1">#: ES de l&#39;adversaire après chacune de ses réponses légales ``{coup UCI: ES}``.</span>
+    <span class="n">es</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="Trap">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.Trap">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Trap</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Réponses adverses après le coup joué et après le meilleur coup.&quot;&quot;&quot;</span>
+
+    <span class="n">played</span><span class="p">:</span> <span class="n">Replies</span>
+    <span class="n">best</span><span class="p">:</span> <span class="n">Replies</span></div>
+
+
+
+<div class="viewcode-block" id="Brilliance">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.Brilliance">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Brilliance</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Faits Stockfish sur un coup joué proche du meilleur.&quot;&quot;&quot;</span>
+
+    <span class="c1">#: ES du meilleur coup (MultiPV 2, point de vue du joueur).</span>
+    <span class="n">es_best</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="c1">#: ES du meilleur autre coup que le coup joué.</span>
+    <span class="n">es_alternative</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="c1">#: L&#39;échange statique sur la case d&#39;arrivée est perdant.</span>
+    <span class="n">is_sacrifice</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="c1">#: Ni prise ni échec, alors que des prises ou échecs existent.</span>
+    <span class="n">is_quiet</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="c1">#: Le coup n&#39;est pas en tête de l&#39;analyse rapide.</span>
+    <span class="n">found_late</span><span class="p">:</span> <span class="nb">bool</span></div>
+
+
+
+<div class="viewcode-block" id="losing_replies">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.losing_replies">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">losing_replies</span><span class="p">(</span><span class="n">replies</span><span class="p">:</span> <span class="n">Replies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Réponses plausibles qui perdent de l&#39;espérance de gain.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        replies: Réponses adverses d&#39;une position.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict[str, float]: `{coup UCI: perte d&#39;ES}` des réponses qui perdent au</span>
+<span class="sd">        moins `REPLY_LOSS_MIN` et strictement moins que `REPLY_LOSS_SILLY`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">replies</span><span class="o">.</span><span class="n">es</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="n">best</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">replies</span><span class="o">.</span><span class="n">es</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="n">losses</span> <span class="o">=</span> <span class="p">{</span><span class="n">move</span><span class="p">:</span> <span class="n">best</span> <span class="o">-</span> <span class="n">es</span> <span class="k">for</span> <span class="n">move</span><span class="p">,</span> <span class="n">es</span> <span class="ow">in</span> <span class="n">replies</span><span class="o">.</span><span class="n">es</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">move</span><span class="p">:</span> <span class="n">loss</span>
+        <span class="k">for</span> <span class="n">move</span><span class="p">,</span> <span class="n">loss</span> <span class="ow">in</span> <span class="n">losses</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">loss</span> <span class="o">&gt;=</span> <span class="n">REPLY_LOSS_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span> <span class="ow">and</span> <span class="n">loss</span> <span class="o">&lt;</span> <span class="n">REPLY_LOSS_SILLY</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="p_err">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.p_err">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">p_err</span><span class="p">(</span><span class="n">replies</span><span class="p">:</span> <span class="n">Replies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Probabilité que l&#39;adversaire se trompe.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        replies: Réponses adverses d&#39;une position.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        float: Somme des probabilités Maia des réponses perdantes plausibles.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">losing</span> <span class="o">=</span> <span class="n">losing_replies</span><span class="p">(</span><span class="n">replies</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">((</span><span class="n">prob</span> <span class="k">for</span> <span class="n">move</span><span class="p">,</span> <span class="n">prob</span> <span class="ow">in</span> <span class="n">replies</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">move</span> <span class="ow">in</span> <span class="n">losing</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="passes_p_err_thresholds">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.passes_p_err_thresholds">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">passes_p_err_thresholds</span><span class="p">(</span><span class="n">replies</span><span class="p">:</span> <span class="n">Replies</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Conditions 3 (seuil absolu) et 4 (seuil relatif) du `!?`.</span>
+
+<span class="sd">    La condition 4 ne joue que si la réponse la plus probable est perdante :</span>
+<span class="sd">    elle exige alors au moins `SPECULATIVE_RATIO_MIN` fois la probabilité de la</span>
+<span class="sd">    2e réponse. Si la plus probable est une bonne réponse, elle ne contraint rien.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        replies: Réponses adverses après le coup joué.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: True si les deux seuils sont respectés.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">p_err</span><span class="p">(</span><span class="n">replies</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">SPECULATIVE_P_ERR_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">ranked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">replies</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ranked</span> <span class="ow">or</span> <span class="n">ranked</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">losing_replies</span><span class="p">(</span><span class="n">replies</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranked</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">ranked</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">SPECULATIVE_RATIO_MIN</span> <span class="o">*</span> <span class="n">ranked</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="is_speculative">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.is_speculative">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_speculative</span><span class="p">(</span><span class="n">es_after_before_delta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!?` : le coup piégeux (SPEC-003, cinq conditions).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        es_after_before_delta: ES après le coup moins ES avant, pour le joueur.</span>
+<span class="sd">        trap: Réponses adverses après le coup joué et après le meilleur coup.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: True si le coup mérite `!?`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">es_after_before_delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">SPECULATIVE_LOSS_MAX</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+        <span class="ow">and</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span> <span class="o">-</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">best</span><span class="p">)</span>
+        <span class="o">&gt;=</span> <span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="is_brilliant">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.is_brilliant">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_brilliant</span><span class="p">(</span>
+    <span class="n">es_before_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!!` : le coup brillant, sans aucune probabilité Maia.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        es_before_move: ES du meilleur coup avant le coup, pour le joueur.</span>
+<span class="sd">        es_after_move: ES après le coup joué, pour le joueur.</span>
+<span class="sd">        brilliance: Faits Stockfish du coup.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: True si le coup mérite `!!`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">near_best</span> <span class="o">=</span> <span class="n">es_before_move</span> <span class="o">-</span> <span class="n">es_after_move</span> <span class="o">&lt;=</span> <span class="n">BRILLIANT_BEST_TOLERANCE</span> <span class="o">+</span> <span class="n">_EPSILON</span>
+    <span class="n">gap</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_best</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+    <span class="n">unique</span> <span class="o">=</span> <span class="n">gap</span> <span class="o">&gt;=</span> <span class="n">BRILLIANT_UNIQUE_GAP_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">es_after_move</span> <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESULT_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+        <span class="ow">or</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+        <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESCUE_GAIN_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+    <span class="p">)</span>
+    <span class="n">difficult</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_sacrifice</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_quiet</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">found_late</span>
+    <span class="k">return</span> <span class="n">near_best</span> <span class="ow">and</span> <span class="n">unique</span> <span class="ow">and</span> <span class="n">result</span> <span class="ow">and</span> <span class="n">difficult</span></div>
+
+
+
+<div class="viewcode-block" id="static_exchange">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.static_exchange">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">static_exchange</span><span class="p">(</span><span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">move</span><span class="p">:</span> <span class="n">Move</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Bilan matériel de l&#39;échange statique sur la case d&#39;arrivée du coup.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        board: Position avant le coup.</span>
+<span class="sd">        move: Coup du joueur.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        int: Gain net du joueur en points de matériel (négatif : sacrifice).</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; static_exchange(chess.Board(), chess.Move.from_uci(&quot;g1f3&quot;))</span>
+<span class="sd">        0</span>
+<span class="sd">        &gt;&gt;&gt; b = chess.Board(&quot;4k3/8/2p5/3p4/8/8/3R4/4K3 w - - 0 1&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; static_exchange(b, chess.Move.from_uci(&quot;d2d5&quot;))</span>
+<span class="sd">        -4</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">captured</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">piece_at</span><span class="p">(</span><span class="n">move</span><span class="o">.</span><span class="n">to_square</span><span class="p">)</span>
+    <span class="n">gain</span> <span class="o">=</span> <span class="n">_PIECE_VALUES</span><span class="p">[</span><span class="n">captured</span><span class="o">.</span><span class="n">piece_type</span><span class="p">]</span> <span class="k">if</span> <span class="n">captured</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="mi">0</span>
+    <span class="n">after</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">after</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gain</span> <span class="o">-</span> <span class="n">_best_recapture</span><span class="p">(</span><span class="n">after</span><span class="p">,</span> <span class="n">move</span><span class="o">.</span><span class="n">to_square</span><span class="p">)</span></div>
+
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_best_recapture</span><span class="p">(</span><span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">square</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Meilleur gain du camp au trait en reprenant sur `square` (0 s&#39;il passe).&quot;&quot;&quot;</span>
+    <span class="n">recaptures</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">board</span><span class="o">.</span><span class="n">legal_moves</span> <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">to_square</span> <span class="o">==</span> <span class="n">square</span><span class="p">]</span>
+    <span class="n">victim</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">piece_at</span><span class="p">(</span><span class="n">square</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">recaptures</span> <span class="ow">or</span> <span class="n">victim</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mi">0</span>
+    <span class="n">move</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+        <span class="n">recaptures</span><span class="p">,</span>
+        <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">_PIECE_VALUES</span><span class="p">[</span><span class="n">board</span><span class="o">.</span><span class="n">piece_type_at</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">from_square</span><span class="p">)</span> <span class="ow">or</span> <span class="n">chess</span><span class="o">.</span><span class="n">PAWN</span><span class="p">],</span>
+    <span class="p">)</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">_PIECE_VALUES</span><span class="p">[</span><span class="n">victim</span><span class="o">.</span><span class="n">piece_type</span><span class="p">]</span>
+    <span class="n">board</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">board</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">value</span> <span class="o">-</span> <span class="n">_best_recapture</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">square</span><span class="p">))</span>
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_mover_es</span><span class="p">(</span><span class="n">info</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">InfoDict</span><span class="p">,</span> <span class="n">turn</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;ES du camp `turn` d&#39;après un résultat d&#39;analyse Stockfish.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">get_es</span><span class="p">(</span><span class="n">elo</span><span class="p">,</span> <span class="n">info</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">pov</span><span class="p">(</span><span class="n">turn</span><span class="p">)</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="n">_MATE_SCORE</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="reply_es">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.reply_es">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">reply_es</span><span class="p">(</span>
+    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Évalue toutes les réponses légales d&#39;une position.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        board: Position où l&#39;adversaire est au trait.</span>
+<span class="sd">        engine: Moteur UCI.</span>
+<span class="sd">        elo: ELO de l&#39;adversaire.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict[str, float]: `{coup UCI: ES de l&#39;adversaire après ce coup}`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">count</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">legal_moves</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="n">infos</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span>
+        <span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="n">count</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">uci</span><span class="p">():</span> <span class="n">_mover_es</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span><span class="p">,</span> <span class="n">elo</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">infos</span>
+        <span class="k">if</span> <span class="s2">&quot;pv&quot;</span> <span class="ow">in</span> <span class="n">info</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="brilliance_facts">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.brilliance_facts">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">brilliance_facts</span><span class="p">(</span>
+    <span class="n">board_before</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span>
+    <span class="n">move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
+    <span class="n">quick_best_move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
+    <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
+    <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mesure l&#39;unicité et la difficulté d&#39;un coup (MultiPV 2 avant le coup).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        board_before: Position avant le coup.</span>
+<span class="sd">        move: Coup joué.</span>
+<span class="sd">        quick_best_move: Meilleur coup de l&#39;analyse rapide de la position.</span>
+<span class="sd">        engine: Moteur UCI.</span>
+<span class="sd">        elo: ELO du joueur.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Brilliance | None: Les faits, ou None si le joueur n&#39;a aucune</span>
+<span class="sd">        alternative (coup unique légal).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">infos</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span>
+        <span class="n">board_before</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="mi">2</span>
+    <span class="p">)</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">_mover_es</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">board_before</span><span class="o">.</span><span class="n">turn</span><span class="p">,</span> <span class="n">elo</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">infos</span>
+        <span class="k">if</span> <span class="s2">&quot;pv&quot;</span> <span class="ow">in</span> <span class="n">info</span>
+    <span class="p">]</span>
+    <span class="n">alternatives</span> <span class="o">=</span> <span class="p">[</span><span class="n">es</span> <span class="k">for</span> <span class="n">line_move</span><span class="p">,</span> <span class="n">es</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">line_move</span> <span class="o">!=</span> <span class="n">move</span><span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">lines</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">alternatives</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">legal</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">board_before</span><span class="o">.</span><span class="n">legal_moves</span><span class="p">)</span>
+    <span class="n">forcing_exists</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">board_before</span><span class="o">.</span><span class="n">is_capture</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="ow">or</span> <span class="n">board_before</span><span class="o">.</span><span class="n">gives_check</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">legal</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Brilliance</span><span class="p">(</span>
+        <span class="n">es_best</span><span class="o">=</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span>
+        <span class="n">es_alternative</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">alternatives</span><span class="p">),</span>
+        <span class="n">is_sacrifice</span><span class="o">=</span><span class="n">static_exchange</span><span class="p">(</span><span class="n">board_before</span><span class="p">,</span> <span class="n">move</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">is_quiet</span><span class="o">=</span><span class="n">forcing_exists</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">board_before</span><span class="o">.</span><span class="n">is_capture</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">board_before</span><span class="o">.</span><span class="n">gives_check</span><span class="p">(</span><span class="n">move</span><span class="p">),</span>
+        <span class="n">found_late</span><span class="o">=</span><span class="n">move</span> <span class="o">!=</span> <span class="n">quick_best_move</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

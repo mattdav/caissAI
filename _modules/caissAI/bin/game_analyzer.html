@@ -70,6 +70,7 @@
              
   <h1>Source code for caissAI.bin.game_analyzer</h1><div class="highlight"><pre>
 <span></span><span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">partial</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">cast</span>
@@ -87,6 +88,20 @@
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">llm_comments</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.moments</span><span class="w"> </span><span class="kn">import</span> <span class="n">MOMENTS_K</span><span class="p">,</span> <span class="n">build_moments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.nags</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BRILLIANT_BEST_TOLERANCE</span><span class="p">,</span>
+    <span class="n">SPECULATIVE_LOSS_MAX</span><span class="p">,</span>
+    <span class="n">Brilliance</span><span class="p">,</span>
+    <span class="n">Replies</span><span class="p">,</span>
+    <span class="n">Trap</span><span class="p">,</span>
+    <span class="n">brilliance_facts</span><span class="p">,</span>
+    <span class="n">is_brilliant</span><span class="p">,</span>
+    <span class="n">is_speculative</span><span class="p">,</span>
+    <span class="n">losing_replies</span><span class="p">,</span>
+    <span class="n">p_err</span><span class="p">,</span>
+    <span class="n">passes_p_err_thresholds</span><span class="p">,</span>
+    <span class="n">reply_es</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">classify_epd</span><span class="p">,</span>
     <span class="n">clean_previous_variations</span><span class="p">,</span>
@@ -165,7 +180,6 @@
     <span class="n">move_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">player_elo_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">is_forced_list</span> <span class="o">=</span> <span class="p">[]</span>
-    <span class="n">is_zeroing_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">opponent_elo_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="c1"># Cache board per iteration to avoid replaying from root repeatedly (#8)</span>
     <span class="n">board</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
@@ -176,7 +190,6 @@
         <span class="k">assert</span> <span class="n">node</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
         <span class="n">move_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">move</span><span class="p">)</span>
         <span class="n">is_forced_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parent_board</span><span class="o">.</span><span class="n">legal_moves</span><span class="o">.</span><span class="n">count</span><span class="p">()</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
-        <span class="n">is_zeroing_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">parent_board</span><span class="o">.</span><span class="n">is_zeroing</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">move</span><span class="p">))</span>
         <span class="n">player_elo_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">b_elo</span> <span class="k">if</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span> <span class="k">else</span> <span class="n">w_elo</span><span class="p">)</span>
         <span class="n">opponent_elo_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">w_elo</span> <span class="k">if</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span> <span class="k">else</span> <span class="n">b_elo</span><span class="p">)</span>
         <span class="n">node</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">next</span><span class="p">()</span>
@@ -185,7 +198,6 @@
         <span class="s2">&quot;node&quot;</span><span class="p">:</span> <span class="n">node_list</span><span class="p">,</span>
         <span class="s2">&quot;played_move&quot;</span><span class="p">:</span> <span class="n">move_list</span><span class="p">,</span>
         <span class="s2">&quot;is_forced&quot;</span><span class="p">:</span> <span class="n">is_forced_list</span><span class="p">,</span>
-        <span class="s2">&quot;is_zeroing&quot;</span><span class="p">:</span> <span class="n">is_zeroing_list</span><span class="p">,</span>
         <span class="s2">&quot;player_elo&quot;</span><span class="p">:</span> <span class="n">player_elo_list</span><span class="p">,</span>
         <span class="s2">&quot;opponent_elo&quot;</span><span class="p">:</span> <span class="n">opponent_elo_list</span><span class="p">,</span>
     <span class="p">}</span>
@@ -205,12 +217,14 @@
 <span class="sd">        model (MAIA2Model): The Maia2 model (https://www.maiachess.com/).</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        pd.DataFrame: The dataframe with added infos.</span>
+<span class="sd">        pd.DataFrame: The dataframe with added infos, among them `move_probs`,</span>
+<span class="sd">        the full distribution `{UCI move: probability}` of each position.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">prepared</span> <span class="o">=</span> <span class="n">inference</span><span class="o">.</span><span class="n">prepare</span><span class="p">()</span>
     <span class="n">likeliest_move_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">main_proba_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">played_move_prob_list</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">move_probs_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">node</span><span class="p">,</span> <span class="n">played_move</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">opponent_elo</span> <span class="ow">in</span> <span class="n">df_game</span><span class="p">[</span>
         <span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">,</span> <span class="s2">&quot;played_move&quot;</span><span class="p">,</span> <span class="s2">&quot;player_elo&quot;</span><span class="p">,</span> <span class="s2">&quot;opponent_elo&quot;</span><span class="p">]</span>
     <span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">:</span>
@@ -224,9 +238,13 @@
         <span class="n">likeliest_move_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">keys</span><span class="p">())[</span><span class="mi">0</span><span class="p">]))</span>
         <span class="n">main_proba_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="mi">0</span><span class="p">])</span>
         <span class="n">played_move_prob_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">move_probs</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">played_move</span><span class="p">)])</span>
+        <span class="n">move_probs_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">move_probs</span><span class="p">))</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;likeliest_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">likeliest_move_list</span>  <span class="c1"># type: ignore[assignment]</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;likeliest_move_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">main_proba_list</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">played_move_prob_list</span>
+    <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;move_probs&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">(</span>
+        <span class="n">move_probs_list</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="n">df_game</span><span class="o">.</span><span class="n">index</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span>
+    <span class="p">)</span>
     <span class="k">return</span> <span class="n">df_game</span></div>
 
 
@@ -239,7 +257,7 @@
     <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
     <span class="n">times</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">Move</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Perform to separate Stockfish analysis, a quick one of time 0.1 and</span>
 <span class="sd">    a longer one of time 1.</span>
 <span class="sd">    The more different are the two analysis, the more complex the position is.</span>
@@ -254,7 +272,8 @@
 <span class="sd">        Defaults to [0.3, 1].</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        int: The defined depth to use for further analysis.</span>
+<span class="sd">        tuple[int, Move]: The defined depth to use for further analysis and</span>
+<span class="sd">        the best move of the quick analysis (first time).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="n">times</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">times</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span>
@@ -273,11 +292,11 @@
     <span class="c1"># Indicateur 2 : Changement de meilleur coup</span>
     <span class="n">changement_coup</span> <span class="o">=</span> <span class="n">best_moves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="n">best_moves</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">delta_evals</span> <span class="o">&gt;</span> <span class="mf">0.02</span> <span class="ow">and</span> <span class="n">changement_coup</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">depth</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1.1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">depth</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="mf">1.1</span><span class="p">),</span> <span class="n">best_moves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">elif</span> <span class="n">delta_evals</span> <span class="o">&gt;</span> <span class="mf">0.02</span> <span class="ow">or</span> <span class="n">changement_coup</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">depth</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">depth</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">best_moves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">else</span><span class="p">:</span>
-        <span class="k">return</span> <span class="n">depth</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
+        <span class="k">return</span> <span class="n">depth</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">best_moves</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
 
 
 
@@ -320,10 +339,12 @@
 <span class="sd">        engine (chess.engine.SimpleEngine): The engine to use.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        dict: A dictionary containing the absolute two best variations and their score.</span>
+<span class="sd">        dict: A dictionary containing the best variation, its score and the best</span>
+<span class="sd">        move of the quick analysis (`quick_best_move`).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">depth</span> <span class="o">=</span> <span class="n">get_position_depth</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+    <span class="n">depth</span><span class="p">,</span> <span class="n">quick_best_move</span> <span class="o">=</span> <span class="n">get_position_depth</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
     <span class="n">eval_result</span> <span class="o">=</span> <span class="n">get_eval</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">depth</span><span class="p">)</span>
+    <span class="n">eval_result</span><span class="p">[</span><span class="s2">&quot;quick_best_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">quick_best_move</span>
     <span class="k">return</span> <span class="n">eval_result</span></div>
 
 
@@ -401,18 +422,14 @@
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_nags</span><span class="p">(</span>
     <span class="n">is_forced</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="n">is_zeroing</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">two_moves_before_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span>
     <span class="n">before_move_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span>
-    <span class="n">played_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">after_move_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span>
-    <span class="n">after_likeliest_move_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span>
-    <span class="n">next_likeliest_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-    <span class="n">next_likeliest_move_score</span><span class="p">:</span> <span class="n">PovScore</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">opponent_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compare the player&#39;s move performance with the best one and the likeliest one.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Compare the player&#39;s move performance with the best one.</span>
 <span class="sd">    We use the two following references to classify a move.</span>
 <span class="sd">    First the expected score delta between two moves as defined by chess.com :</span>
 <span class="sd">    https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc</span>
@@ -424,45 +441,32 @@
 <span class="sd">    its expected score by at least 0.1.</span>
 <span class="sd">    A blunder reduces the player&#39;s advantage by a magnitude of 3 or more and</span>
 <span class="sd">    its expected score by at least 0.2.</span>
-<span class="sd">    A move is defined as brillant if :</span>
-
-<span class="sd">        - the player&#39;s expected score compared with the likeliest&#39;s move expected score</span>
-<span class="sd">          is greater than 0.2.</span>
-<span class="sd">        - the player&#39;s avantage compared with the likeliest&#39;s move advantage</span>
-<span class="sd">          is better by at least 3 magnitude.</span>
-<span class="sd">        - the resulting position is good (expected score &gt; 0.5).</span>
-<span class="sd">        - the move had a probability of being played of less than 0.2.</span>
-<span class="sd">        - A capture or a move pawn (zeroing).</span>
+<span class="sd">    A move is defined as brilliant (`!!`, see `nags.is_brilliant`, Stockfish only)</span>
+<span class="sd">    if it is nearly the best move, nearly the only one, leads to a good result and</span>
+<span class="sd">    is objectively difficult (sacrifice, quiet move, found late by the engine).</span>
 
 <span class="sd">    A move is defined as good if :</span>
 
 <span class="sd">        - the player&#39;s expected score improved by at least 0.1.</span>
 <span class="sd">        - the player&#39;s avantage magnitude improved by at least 2.</span>
 
-<span class="sd">    A move is defined as interesting if :</span>
-
-<span class="sd">        - the resulting position is good (expected score &gt; 0.5).</span>
-<span class="sd">        - the resulting position&#39;s likeliest move for the opponent is a mistake</span>
-<span class="sd">          or a blunder and has a probability of being played higher than 0.33.</span>
+<span class="sd">    A move is defined as speculative (`!?`, see `nags.is_speculative`) if it is</span>
+<span class="sd">    not a mistake and makes the opponent likely to go wrong (`P_err`) because</span>
+<span class="sd">    of the move itself.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        is_forced (bool): True if the move is forced.</span>
-<span class="sd">        is_zeroing (bool): True if the move is a capture or a move pawn.</span>
 <span class="sd">        two_moves_before_score (PovScore): The position&#39;s evaluation last time</span>
 <span class="sd">        the current player played.</span>
 <span class="sd">        before_move_score (PovScore): The position&#39;s evaluation before the</span>
 <span class="sd">        current player moved.</span>
-<span class="sd">        played_move_proba (float): The probability of the player&#39;s move</span>
 <span class="sd">        after_move_score (PovScore): The position&#39;s evaluation after the</span>
 <span class="sd">        current player moved.</span>
-<span class="sd">        after_likeliest_move_score (PovScore): The position&#39;s evaluation if the</span>
-<span class="sd">        current player had played the likeliest move.</span>
-<span class="sd">        next_likeliest_move_proba (float): The probability the current player&#39;s</span>
-<span class="sd">        opponent has to play the likeliest next move.</span>
-<span class="sd">        next_likeliest_move_score (PovScore): The position&#39;s evaluation if the</span>
-<span class="sd">        next player plays the likeliest move.</span>
 <span class="sd">        player_elo (int): The player&#39;s ELO.</span>
-<span class="sd">        opponent_elo (int): His opponent ELO.</span>
+<span class="sd">        trap (Trap, optional): The opponent&#39;s replies after the played move</span>
+<span class="sd">        and after the best move, None if the move is not a candidate.</span>
+<span class="sd">        brilliance (Brilliance, optional): The Stockfish facts of the move,</span>
+<span class="sd">        None if the move is not a candidate.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        dict: A dictionary with all needed informations.</span>
@@ -472,12 +476,6 @@
     <span class="n">nag_after_move</span> <span class="o">=</span> <span class="n">get_nag_advantage</span><span class="p">(</span><span class="n">adv_after_move</span><span class="p">)</span>
     <span class="n">es_after_move</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span>
         <span class="n">player_elo</span><span class="p">,</span> <span class="n">after_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">adv_after_likeliest_move</span> <span class="o">=</span> <span class="n">get_advantage</span><span class="p">(</span>
-        <span class="n">after_likeliest_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
-    <span class="p">)</span>
-    <span class="n">es_after_likeliest_move</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span>
-        <span class="n">player_elo</span><span class="p">,</span> <span class="n">after_likeliest_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="n">adv_before_move</span> <span class="o">=</span> <span class="n">get_advantage</span><span class="p">(</span><span class="n">before_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">))</span>
     <span class="n">es_before_move</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span>
@@ -489,38 +487,19 @@
     <span class="n">es_two_moves_before</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span>
         <span class="n">player_elo</span><span class="p">,</span> <span class="n">two_moves_before_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
     <span class="p">)</span>
-    <span class="k">if</span> <span class="n">next_likeliest_move_score</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># explicit None check (#12)</span>
-        <span class="n">adv_next_likeliest_move</span> <span class="o">=</span> <span class="n">get_advantage</span><span class="p">(</span>
-            <span class="n">next_likeliest_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
-        <span class="p">)</span>
-        <span class="n">es_next_likeliest_move</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span>
-            <span class="n">opponent_elo</span><span class="p">,</span> <span class="n">after_likeliest_move_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
-        <span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="n">adv_next_likeliest_move</span> <span class="o">=</span> <span class="n">adv_after_move</span>
-        <span class="n">es_next_likeliest_move</span> <span class="o">=</span> <span class="n">es_after_move</span>
-
     <span class="k">if</span> <span class="ow">not</span> <span class="n">color_player</span><span class="p">:</span>
         <span class="n">es_after_move</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">es_after_move</span>
-        <span class="n">es_after_likeliest_move</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">es_after_likeliest_move</span>
-        <span class="n">es_next_likeliest_move</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">es_next_likeliest_move</span>
         <span class="n">es_before_move</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">es_before_move</span>
         <span class="n">es_two_moves_before</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">es_two_moves_before</span>
     <span class="n">es_after_before_delta</span> <span class="o">=</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">es_before_move</span>
     <span class="n">es_after_two_moves_before_delta</span> <span class="o">=</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">es_two_moves_before</span>
-    <span class="n">es_played_likeliest_delta</span> <span class="o">=</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">es_after_likeliest_move</span>
-    <span class="n">es_next_likeliest_before_delta</span> <span class="o">=</span> <span class="n">es_after_likeliest_move</span> <span class="o">-</span> <span class="n">es_before_move</span>
     <span class="n">adv_after_before_delta</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">adv_after_move</span> <span class="o">-</span> <span class="n">adv_before_move</span><span class="p">)</span>
     <span class="n">adv_after_two_moves_before_delta</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">adv_after_move</span> <span class="o">-</span> <span class="n">adv_two_moves_before</span><span class="p">)</span>
-    <span class="n">adv_played_likeliest_delta</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">adv_after_move</span> <span class="o">-</span> <span class="n">adv_after_likeliest_move</span><span class="p">)</span>
-    <span class="n">adv_next_likeliest_before_delta</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">adv_next_likeliest_move</span> <span class="o">-</span> <span class="n">adv_before_move</span><span class="p">)</span>
     <span class="n">nag_dict</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
         <span class="s2">&quot;nag&quot;</span><span class="p">:</span> <span class="p">[],</span>
         <span class="s2">&quot;es_after_two_moves_before_delta&quot;</span><span class="p">:</span> <span class="n">es_after_two_moves_before_delta</span><span class="p">,</span>
         <span class="s2">&quot;es_after_before_delta&quot;</span><span class="p">:</span> <span class="n">es_after_before_delta</span><span class="p">,</span>
         <span class="s2">&quot;es_after_move&quot;</span><span class="p">:</span> <span class="n">es_after_move</span><span class="p">,</span>
-        <span class="s2">&quot;es_played_likeliest_delta&quot;</span><span class="p">:</span> <span class="n">es_played_likeliest_delta</span><span class="p">,</span>
-        <span class="s2">&quot;es_next_likeliest_before_delta&quot;</span><span class="p">:</span> <span class="n">es_next_likeliest_before_delta</span><span class="p">,</span>
     <span class="p">}</span>
     <span class="k">if</span> <span class="n">is_forced</span><span class="p">:</span>
         <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SINGULAR_MOVE</span><span class="p">]</span>
@@ -533,26 +512,34 @@
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_MISTAKE</span><span class="p">]</span>
         <span class="k">elif</span> <span class="n">es_after_before_delta</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">0.05</span> <span class="ow">and</span> <span class="n">adv_after_before_delta</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_DUBIOUS_MOVE</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="p">(</span>
-            <span class="n">es_played_likeliest_delta</span> <span class="o">&gt;=</span> <span class="mf">0.2</span>
-            <span class="ow">and</span> <span class="n">adv_played_likeliest_delta</span> <span class="o">&gt;=</span> <span class="mi">3</span>
-            <span class="ow">and</span> <span class="n">es_after_move</span> <span class="o">&gt;</span> <span class="mf">0.5</span>
-            <span class="ow">and</span> <span class="n">played_move_proba</span> <span class="o">&lt;=</span> <span class="mf">0.2</span>
-            <span class="ow">and</span> <span class="n">is_zeroing</span>
+        <span class="k">elif</span> <span class="n">brilliance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_brilliant</span><span class="p">(</span>
+            <span class="n">es_before_move</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">,</span> <span class="n">brilliance</span>
         <span class="p">):</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BRILLIANT_MOVE</span><span class="p">]</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_gap&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_best</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_reasons&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="n">reason</span>
+                <span class="k">for</span> <span class="n">reason</span><span class="p">,</span> <span class="n">present</span> <span class="ow">in</span> <span class="p">(</span>
+                    <span class="p">(</span><span class="s2">&quot;sacrifice&quot;</span><span class="p">,</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_sacrifice</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">&quot;tranquille&quot;</span><span class="p">,</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_quiet</span><span class="p">),</span>
+                    <span class="p">(</span><span class="s2">&quot;tardif&quot;</span><span class="p">,</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">found_late</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="k">if</span> <span class="n">present</span>
+            <span class="p">]</span>
         <span class="k">elif</span> <span class="p">(</span>
             <span class="n">adv_after_two_moves_before_delta</span> <span class="o">&gt;=</span> <span class="mi">2</span>
             <span class="ow">and</span> <span class="n">es_after_two_moves_before_delta</span> <span class="o">&gt;=</span> <span class="mf">0.1</span>
         <span class="p">):</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_GOOD_MOVE</span><span class="p">]</span>
-        <span class="k">elif</span> <span class="p">(</span>
-            <span class="n">es_after_move</span> <span class="o">&gt;</span> <span class="mf">0.5</span>
-            <span class="ow">and</span> <span class="n">es_next_likeliest_before_delta</span> <span class="o">&lt;=</span> <span class="mf">0.1</span>
-            <span class="ow">and</span> <span class="n">adv_next_likeliest_before_delta</span> <span class="o">&gt;=</span> <span class="mi">2</span>
-            <span class="ow">and</span> <span class="n">next_likeliest_move_proba</span> <span class="o">&gt;=</span> <span class="mf">0.33</span>
-        <span class="p">):</span>
+        <span class="k">elif</span> <span class="n">trap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_speculative</span><span class="p">(</span><span class="n">es_after_before_delta</span><span class="p">,</span> <span class="n">trap</span><span class="p">):</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SPECULATIVE_MOVE</span><span class="p">]</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;p_err&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;p_err_best&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">best</span><span class="p">)</span>
+            <span class="n">losing</span> <span class="o">=</span> <span class="n">losing_replies</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span>
+            <span class="n">reply</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">losing</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">move</span><span class="p">:</span> <span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">move</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;trap_reply&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">reply</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;trap_reply_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;trap_reply_loss&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">losing</span><span class="p">[</span><span class="n">reply</span><span class="p">]</span>
         <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">nag_after_move</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">nag_dict</span></div>
@@ -565,26 +552,14 @@
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_comment</span><span class="p">(</span>
     <span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">,</span>
-    <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-    <span class="n">played_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">played_move_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span>
-    <span class="n">likeliest_move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
-    <span class="n">next_likeliest_move</span><span class="p">:</span> <span class="n">Move</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">next_likeliest_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
     <span class="n">nag_dict</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a comment for an annotated move according to its specificities.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        node (GameNode): The node to comment.</span>
-<span class="sd">        player_elo (int): The player&#39;s ELO.</span>
-<span class="sd">        played_move_proba (float): The probability the player had to play</span>
-<span class="sd">        his move.</span>
 <span class="sd">        played_move_score (PovScore): The score position after the move.</span>
-<span class="sd">        likeliest_move (str): The likeliest move the player had to play.</span>
-<span class="sd">        next_likeliest_move (str): The likeliest move his opponent had to play.</span>
-<span class="sd">        next_likeliest_move_proba (float): The probability his opponent had to</span>
-<span class="sd">        play the next move.</span>
 <span class="sd">        nag_dict (dict): The dictionary containing the NAG infos.</span>
 
 <span class="sd">    Returns:</span>
@@ -595,30 +570,34 @@
     <span class="n">next_player_color</span> <span class="o">=</span> <span class="s2">&quot;blancs&quot;</span> <span class="k">if</span> <span class="n">played_move_score</span><span class="o">.</span><span class="n">turn</span> <span class="k">else</span> <span class="s2">&quot;noirs&quot;</span>
     <span class="k">assert</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="k">if</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BRILLIANT_MOVE</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]:</span>
+        <span class="n">reasons</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;sacrifice&quot;</span><span class="p">:</span> <span class="s2">&quot;c&#39;est un sacrifice&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;tranquille&quot;</span><span class="p">:</span> <span class="s2">&quot;c&#39;est un coup tranquille alors que des prises ou des &quot;</span>
+            <span class="s2">&quot;échecs existaient&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;tardif&quot;</span><span class="p">:</span> <span class="s2">&quot;le moteur ne le trouve pas tout de suite&quot;</span><span class="p">,</span>
+        <span class="p">}</span>
         <span class="n">comment</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Un coup brillant qui n&#39;avait que </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">played_move_proba</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% &quot;</span>
-            <span class="s2">&quot;de probabilité d&#39;être joué et qui débouche sur une position avec une &quot;</span>
-            <span class="s2">&quot;espérance de gain de +&quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;es_played_likeliest_delta&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%&quot;</span>
-            <span class="sa">f</span><span class="s2">&quot; pour les </span><span class="si">{</span><span class="n">player_color</span><span class="si">}</span><span class="s2"> &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;par rapport au coup </span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">san</span><span class="p">(</span><span class="n">likeliest_move</span><span class="p">)</span><span class="si">}</span><span class="s2"> qui était &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;le plus probable dans cette position pour un joueur de </span><span class="si">{</span><span class="n">player_elo</span><span class="si">}</span><span class="s2"> ELO.&quot;</span>
+            <span class="s2">&quot;Un coup brillant : presque le seul coup, le suivant perd &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;brilliant_gap&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% d&#39;espérance de gain pour &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;les </span><span class="si">{</span><span class="n">player_color</span><span class="si">}</span><span class="s2"> ; &quot;</span>
+            <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">[</span><span class="n">reason</span><span class="p">]</span> <span class="k">for</span> <span class="n">reason</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_reasons&quot;</span><span class="p">])</span>
+            <span class="o">+</span> <span class="s2">&quot;.&quot;</span>
         <span class="p">)</span>
     <span class="k">elif</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_GOOD_MOVE</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]:</span>
         <span class="n">comment</span> <span class="o">=</span> <span class="p">(</span>
             <span class="sa">f</span><span class="s2">&quot;Un très bon coup qui améliore l&#39;espérance de gain des </span><span class="si">{</span><span class="n">player_color</span><span class="si">}</span><span class="s2"> &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;de +</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;es_after_two_moves_before_delta&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%.&quot;</span>
         <span class="p">)</span>
-    <span class="k">elif</span> <span class="p">(</span>
-        <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SPECULATIVE_MOVE</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span>
-        <span class="ow">and</span> <span class="n">next_likeliest_move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-    <span class="p">):</span>
+    <span class="k">elif</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SPECULATIVE_MOVE</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]:</span>
+        <span class="n">reply</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">san</span><span class="p">(</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;trap_reply&quot;</span><span class="p">]))</span>
         <span class="n">comment</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="s2">&quot;Un coup intéressant. Dans la position résultante, &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;les </span><span class="si">{</span><span class="n">next_player_color</span><span class="si">}</span><span class="s2"> ont une probabilité de &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">next_likeliest_move_proba</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% de jouer le mauvais coup &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">san</span><span class="p">(</span><span class="n">next_likeliest_move</span><span class="p">)</span><span class="si">}</span><span class="s2"> avec une espérance de gain &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;de </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;es_next_likeliest_before_delta&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%.&quot;</span>
+            <span class="s2">&quot;Un coup piégeux. Dans la position résultante, les &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">next_player_color</span><span class="si">}</span><span class="s2"> ont une probabilité de &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;p_err&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% de jouer une réponse perdante &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;(contre </span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;p_err_best&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% après le meilleur coup), &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;la plus probable étant </span><span class="si">{</span><span class="n">reply</span><span class="si">}</span><span class="s2"> &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;(</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;trap_reply_proba&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">%) qui perd &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;trap_reply_loss&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% d&#39;espérance de gain.&quot;</span>
         <span class="p">)</span>
     <span class="k">elif</span> <span class="nb">any</span><span class="p">(</span>  <span class="c1"># dubious, mistake and blunder share the same comment format (#10)</span>
         <span class="n">nag</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span>
@@ -742,10 +721,173 @@
 
 
 
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_Candidate</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Move to evaluate for `!?` and/or `!!` (see `evaluate_candidates`).&quot;&quot;&quot;</span>
+
+    <span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span>
+    <span class="n">move</span><span class="p">:</span> <span class="n">Move</span>
+    <span class="n">best_move</span><span class="p">:</span> <span class="n">Move</span>
+    <span class="n">quick_best_move</span><span class="p">:</span> <span class="n">Move</span>
+    <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">opponent_elo</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">played_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">best_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">brilliant</span><span class="p">:</span> <span class="nb">bool</span>
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_es_after_before_delta</span><span class="p">(</span>
+    <span class="n">before_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span> <span class="n">after_score</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Expected score gained by the player with his move (his point of view).&quot;&quot;&quot;</span>
+    <span class="n">delta</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span><span class="n">elo</span><span class="p">,</span> <span class="n">after_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">))</span> <span class="o">-</span> <span class="n">get_es</span><span class="p">(</span>
+        <span class="n">elo</span><span class="p">,</span> <span class="n">before_score</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">100000</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">delta</span> <span class="k">if</span> <span class="n">before_score</span><span class="o">.</span><span class="n">turn</span> <span class="k">else</span> <span class="o">-</span><span class="n">delta</span>
+
+
+<div class="viewcode-block" id="process_candidate">
+<a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_candidate">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">process_candidate</span><span class="p">(</span>
+    <span class="n">candidate</span><span class="p">:</span> <span class="n">_Candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate a candidate move with Stockfish.</span>
+
+<span class="sd">    The replies after the best move are only evaluated if the replies after the</span>
+<span class="sd">    played move already pass the absolute and relative thresholds of `!?`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        candidate (_Candidate): The move and its context.</span>
+<span class="sd">        engine_path (Path): Path to the engine.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        tuple: The `Trap` (None if not a `!?` candidate) and the `Brilliance`</span>
+<span class="sd">        (None if not a `!!` candidate).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">board_before</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
+    <span class="n">engine</span> <span class="o">=</span> <span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">engine_path</span><span class="p">))</span>
+    <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Threads&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;Hash&quot;</span><span class="p">:</span> <span class="mi">256</span><span class="p">})</span>
+    <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">candidate</span><span class="o">.</span><span class="n">best_probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">played</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span><span class="p">,</span>
+                <span class="n">reply_es</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span> <span class="n">engine</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">played</span><span class="p">):</span>
+                <span class="n">board_best</span> <span class="o">=</span> <span class="n">board_before</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+                <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">best_move</span><span class="p">)</span>
+                <span class="n">best</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
+                    <span class="n">candidate</span><span class="o">.</span><span class="n">best_probs</span><span class="p">,</span>
+                    <span class="n">reply_es</span><span class="p">(</span><span class="n">board_best</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">),</span>
+                <span class="p">)</span>
+                <span class="n">trap</span> <span class="o">=</span> <span class="n">Trap</span><span class="p">(</span><span class="n">played</span><span class="p">,</span> <span class="n">best</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">brilliant</span><span class="p">:</span>
+            <span class="n">brilliance</span> <span class="o">=</span> <span class="n">brilliance_facts</span><span class="p">(</span>
+                <span class="n">board_before</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">move</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">quick_best_move</span><span class="p">,</span>
+                <span class="n">engine</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">player_elo</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">engine</span><span class="o">.</span><span class="n">quit</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">trap</span><span class="p">,</span> <span class="n">brilliance</span></div>
+
+
+
+<div class="viewcode-block" id="evaluate_candidates">
+<a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_candidates">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">evaluate_candidates</span><span class="p">(</span>
+    <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">:</span> <span class="n">MAIA2Model</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the `trap` and `brilliance` columns, only evaluated for candidates.</span>
+
+<span class="sd">    A move is a `!?` candidate if it is not forced, not the best move and not a</span>
+<span class="sd">    mistake. It is a `!!` candidate if it is not forced and is the best move</span>
+<span class="sd">    or nearly so. Other moves keep None in both columns.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        df (pd.DataFrame): The output of `_build_analysis_columns`.</span>
+<span class="sd">        engine_path (Path): Path to the engine.</span>
+<span class="sd">        maia2_model (MAIA2Model): The Maia2 model, for the position after the</span>
+<span class="sd">            best move.</span>
+<span class="sd">        workers (int): Number of CPU workers to use in parallel.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        pd.DataFrame: The dataframe with the two columns added.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">prepared</span> <span class="o">=</span> <span class="n">inference</span><span class="o">.</span><span class="n">prepare</span><span class="p">()</span>
+    <span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">_Candidate</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;is_forced&quot;</span><span class="p">]:</span>
+            <span class="k">continue</span>
+        <span class="n">delta</span> <span class="o">=</span> <span class="n">_es_after_before_delta</span><span class="p">(</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;before_move_score&quot;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_eval.score&quot;</span><span class="p">],</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">best_move</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;best_move_variation&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">trap_candidate</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">best_move</span> <span class="o">!=</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move&quot;</span><span class="p">]</span>
+            <span class="ow">and</span> <span class="n">delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">SPECULATIVE_LOSS_MAX</span>
+            <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_move_probs&quot;</span><span class="p">],</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">brilliant</span> <span class="o">=</span> <span class="n">delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">BRILLIANT_BEST_TOLERANCE</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">trap_candidate</span> <span class="ow">or</span> <span class="n">brilliant</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">best_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">trap_candidate</span><span class="p">:</span>
+            <span class="n">board_best</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
+            <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">best_move</span><span class="p">)</span>
+            <span class="n">best_probs</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">{}</span>
+                <span class="k">if</span> <span class="n">board_best</span><span class="o">.</span><span class="n">is_game_over</span><span class="p">()</span>
+                <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span>
+                    <span class="n">inference</span><span class="o">.</span><span class="n">inference_each</span><span class="p">(</span>
+                        <span class="n">maia2_model</span><span class="p">,</span>
+                        <span class="n">prepared</span><span class="p">,</span>
+                        <span class="n">board_best</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+                        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
+                        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
+                    <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="n">candidates</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">_Candidate</span><span class="p">(</span>
+            <span class="n">node</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">],</span>
+            <span class="n">move</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move&quot;</span><span class="p">],</span>
+            <span class="n">best_move</span><span class="o">=</span><span class="n">best_move</span><span class="p">,</span>
+            <span class="n">quick_best_move</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;quick_best_move_before&quot;</span><span class="p">],</span>
+            <span class="n">player_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">],</span>
+            <span class="n">opponent_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">],</span>
+            <span class="n">played_probs</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_move_probs&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">trap_candidate</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">best_probs</span><span class="o">=</span><span class="n">best_probs</span><span class="p">,</span>
+            <span class="n">brilliant</span><span class="o">=</span><span class="n">brilliant</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">process_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">process_candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
+        <span class="n">facts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="nb">zip</span><span class="p">(</span>
+                <span class="n">candidates</span><span class="p">,</span>
+                <span class="n">executor</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">process_func</span><span class="p">,</span> <span class="n">candidates</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
+                <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">df</span></div>
+
+
+
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">_build_analysis_columns</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Align each row with the context it needs for NAG/comment computation:</span>
-<span class="sd">    previous evaluations (shift forward) and opponent&#39;s next move (shift back).</span>
+<span class="sd">    previous evaluations (shift forward) and the opponent&#39;s move distribution</span>
+<span class="sd">    after the played move (shift back).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        df (pd.DataFrame): Fully evaluated game DataFrame.</span>
@@ -758,9 +900,8 @@
     <span class="n">df</span><span class="p">[</span><span class="s2">&quot;best_move_variation&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;played_move_eval.variation&quot;</span><span class="p">]</span>
     <span class="n">df</span><span class="p">[</span><span class="s2">&quot;before_move_score&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;played_move_eval.score&quot;</span><span class="p">]</span>
     <span class="n">df</span><span class="p">[</span><span class="s2">&quot;two_moves_before_score&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">2</span><span class="p">)[</span><span class="s2">&quot;played_move_eval.score&quot;</span><span class="p">]</span>
-    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;likeliest_move&quot;</span><span class="p">]</span>
-    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move_score&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;likeliest_move_eval.score&quot;</span><span class="p">]</span>
-    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;likeliest_move_proba&quot;</span><span class="p">]</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;quick_best_move_before&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;played_move_eval.quick_best_move&quot;</span><span class="p">]</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;next_move_probs&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[</span><span class="s2">&quot;move_probs&quot;</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">2</span><span class="p">:]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>  <span class="c1"># first two rows lack the required context (#5)</span>
 
 
@@ -828,20 +969,21 @@
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">evaluate_game</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="n">n_workers</span><span class="p">)</span>
     <span class="c1"># Build context columns and drop the first two rows that lack prior context</span>
     <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">_build_analysis_columns</span><span class="p">(</span><span class="n">df_game</span><span class="p">)</span>
+    <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">evaluate_candidates</span><span class="p">(</span>
+        <span class="n">df_game_to_comment</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">,</span> <span class="n">n_workers</span>
+    <span class="p">)</span>
     <span class="c1"># Use named kwargs to make the column→parameter mapping explicit (#9)</span>
     <span class="n">df_game_to_comment</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_game_to_comment</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
         <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="n">get_nags</span><span class="p">(</span>
             <span class="n">is_forced</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;is_forced&quot;</span><span class="p">],</span>
-            <span class="n">is_zeroing</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;is_zeroing&quot;</span><span class="p">],</span>
             <span class="n">two_moves_before_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;two_moves_before_score&quot;</span><span class="p">],</span>
             <span class="n">before_move_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;before_move_score&quot;</span><span class="p">],</span>
-            <span class="n">played_move_proba</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">],</span>
             <span class="n">after_move_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_eval.score&quot;</span><span class="p">],</span>
-            <span class="n">after_likeliest_move_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;likeliest_move_eval.score&quot;</span><span class="p">],</span>
-            <span class="n">next_likeliest_move_proba</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move_proba&quot;</span><span class="p">],</span>
-            <span class="n">next_likeliest_move_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move_score&quot;</span><span class="p">],</span>
             <span class="n">player_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">],</span>
-            <span class="n">opponent_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">],</span>
+            <span class="n">trap</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">],</span> <span class="n">Trap</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">brilliance</span><span class="o">=</span><span class="p">(</span>
+                <span class="n">row</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">],</span> <span class="n">Brilliance</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="p">),</span>
         <span class="p">),</span>
         <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span>
@@ -859,12 +1001,7 @@
     <span class="n">df_game_to_comment</span><span class="p">[</span><span class="s2">&quot;comment&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_game_to_comment</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
         <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="n">get_comment</span><span class="p">(</span>
             <span class="n">node</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">],</span>
-            <span class="n">player_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">],</span>
-            <span class="n">played_move_proba</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">],</span>
             <span class="n">played_move_score</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_eval.score&quot;</span><span class="p">],</span>
-            <span class="n">likeliest_move</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;likeliest_move&quot;</span><span class="p">],</span>
-            <span class="n">next_likeliest_move</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move&quot;</span><span class="p">],</span>
-            <span class="n">next_likeliest_move_proba</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_likeliest_move_proba&quot;</span><span class="p">],</span>
             <span class="n">nag_dict</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">],</span>
         <span class="p">),</span>
         <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
