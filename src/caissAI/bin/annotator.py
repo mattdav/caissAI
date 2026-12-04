@@ -17,9 +17,12 @@ from caissAI.bin import llm_comments
 from caissAI.bin.game_analyzer import process_game
 from caissAI.bin.moments import annotated_plies, player_color, write_moments_json
 from caissAI.bin.paths import resolve_data_dir
+from caissAI.bin.questions import read_questions
 from caissAI.bin.utils import (
     clean_game,
+    copy_game,
     list_games,
+    merge_annotations,
     read_games_from_file,
     read_pgn,
     select_games,
@@ -31,6 +34,23 @@ from caissAI.bin.utils import (
 _log = logging.getLogger(__name__)
 
 _Deferred = list[tuple[Game, llm_comments.PendingGame | None, Callable[[Game], None]]]
+
+_ANNOTATOR = "CaïssAI"
+
+
+def _is_caissai_output(game: Game) -> bool:
+    """Vrai si la partie est une sortie de caissAI (en-tête `Annotator`)."""
+    return game.headers.get("Annotator") == _ANNOTATOR
+
+
+def _merged(source: Game, write: Callable[[Game], None]) -> Callable[[Game], None]:
+    """Fonction qui ajoute l'analyse à la partie du joueur, puis l'écrit."""
+
+    def write_merged(annotated: Game) -> None:
+        annotated.headers["Annotator"] = _ANNOTATOR
+        write(merge_annotations(source, annotated))
+
+    return write_merged
 
 
 def _appender(output_path: Path) -> Callable[[Game], None]:
@@ -56,7 +76,9 @@ def _flush_batch(client: OpenAI, deferred: _Deferred) -> None:
     texts = llm_comments.run_batch(client, pendings) if pendings else {}
     for game, pending, write in deferred:
         if pending is not None:
-            llm_comments.finish_pending(game, pending, texts.get(pending.custom_id))
+            llm_comments.finish_pending(
+                client, game, pending, texts.get(pending.custom_id)
+            )
         write(game)
 
 
@@ -124,11 +146,17 @@ def comment_games_from_file(
         white = game.headers.get("White", "?")
         black = game.headers.get("Black", "?")
         print(f"\n  [{idx}] {white} vs {black}")
+        if _is_caissai_output(game):
+            _log.warning("Partie [%d] ignorée : sortie de caissAI", idx)
+            print("       → ignorée (déjà annotée par caissAI)")
+            continue
         pending: list[llm_comments.PendingGame] | None = [] if batch else None
         try:
             game.headers["PlyCount"] = str(set_game_length(game))
+            source_pgn = str(game)
             flagged = annotated_plies(game)
-            cleaned = clean_game(game)
+            asked = read_questions(game)
+            cleaned = clean_game(copy_game(game))
             moments: list[dict[str, Any]] | None = (
                 [] if moments_json is not None else None
             )
@@ -147,18 +175,18 @@ def comment_games_from_file(
                 deep_comments=deep_comments,
                 cache_dir=cache_dir,
                 batch_out=pending,
+                questions=asked,
+                source_pgn=source_pgn,
             )
             if moments is not None:
                 moments_games.append(
                     {"partie": idx, "blancs": white, "noirs": black, "moments": moments}
                 )
-            annotated.headers["Annotator"] = "CaïssAI"
+            write = _merged(game, write_game)
             if batch:
-                deferred.append(
-                    (annotated, pending[-1] if pending else None, write_game)
-                )
+                deferred.append((annotated, pending[-1] if pending else None, write))
             else:
-                write_game(annotated)
+                write(annotated)
         except Exception as exc:
             _log.warning("Partie [%d] ignorée : %s", idx, exc)
             print(f"       → ignorée ({exc})")
@@ -212,9 +240,16 @@ def comment_game_from_input_dir(
                 if not game_io.errors:
                     pgn_game = read_game(game_io)
                     assert pgn_game is not None
+                    if _is_caissai_output(pgn_game):
+                        _log.warning(
+                            "Partie de %s ignorée : sortie de caissAI", filename
+                        )
+                        continue
                     pgn_game.headers["PlyCount"] = str(set_game_length(pgn_game))
+                    source_pgn = str(pgn_game)
                     flagged = annotated_plies(pgn_game)
-                    pgn_game = clean_game(pgn_game)
+                    asked = read_questions(pgn_game)
+                    cleaned = clean_game(copy_game(pgn_game))
                     moments: list[dict[str, Any]] | None = (
                         [] if moments_json is not None else None
                     )
@@ -222,7 +257,7 @@ def comment_game_from_input_dir(
                         [] if batch else None
                     )
                     commented_game = process_game(
-                        pgn_game,
+                        cleaned,
                         config_path,
                         engine_path,
                         maia2_model,
@@ -235,6 +270,8 @@ def comment_game_from_input_dir(
                         deep_comments=deep_comments,
                         cache_dir=data_path / "cache",
                         batch_out=pending,
+                        questions=asked,
+                        source_pgn=source_pgn,
                     )
                     if moments is not None:
                         moments_games.append(
@@ -245,8 +282,10 @@ def comment_game_from_input_dir(
                                 "moments": moments,
                             }
                         )
-                    pgn_game.headers["Annotator"] = "CaïssAI"
-                    write_game = partial(_write_classic, data_path / "output", filename)
+                    write_game = _merged(
+                        pgn_game,
+                        partial(_write_classic, data_path / "output", filename),
+                    )
                     if batch:
                         deferred.append(
                             (
