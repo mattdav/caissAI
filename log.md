@@ -17,9 +17,14 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 
 ## 2026-11-26
 
+- CAI-004 : NAGs `!?` (`P_err`) et `!!` (Stockfish seul) selon SPEC-003, nouveau module `bin/nags.py`, colonne `move_probs`. Condition 4 du `!?` précisée dans SPEC-003 (ne joue que si la réponse la plus probable est perdante). Change les annotations produites.
 - CAI-006 : commentaires qualitatifs en un appel LLM par partie (`bin/llm_comments.py`, options `--deep-comments` et `--batch`, variable `CAISSAI_DEEP_COMMENTS`), sortie vérifiée localement, cache par partie. Seconde moitié de SPEC-003, passée en `implemented`.
 
 ## 2026-12-02
 
 - CAI-006 : retour de recette R1 : commentaire sur le coup joué (champ `placement` supprimé), une seule variante par moment, consigne et exemple de référence neutres (`PROMPT_VERSION` 2), modèle ajouté à la clé de cache. SPEC-003 § 3 mise à jour.
 - CAI-007 : réponses aux questions du joueur (`bin/questions.py`, balise `Q:`, lignes du joueur analysées au dossier, `PROMPT_VERSION` 3) ; le PGN produit part de la partie du joueur et conserve ses commentaires, NAGs et variantes (`utils.merge_annotations`). SPEC-003 § Questions du joueur.
+
+## 2026-12-04
+
+- CAI-007 : retour de recette R1 : `suite_de_la_partie` au dossier, défauts de forme non bloquants, question rejetée redemandée une fois, cache sans moment manquant, consigne plus concrète et deux exemples de référence (`PROMPT_VERSION` 4). Fusion de `main` (CAI-004) dans la branche.

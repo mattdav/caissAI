@@ -246,7 +246,9 @@ juger. Au plus 3 lignes par question (variantes du coup, ou de la réponse adver
 les suivantes sont ignorées avec un avertissement. La réponse dit d'abord ce que
 demandait la position, puis répond aux hypothèses du joueur et dit quand elles sont
 fausses ; elle est ajoutée après la question dans le commentaire du coup, séparée
-par ` — ` (120 à 250 mots).
+par ` — ` (150 à 300 mots). Une réponse rejetée par la vérification est
+redemandée une fois ; sinon le coup garde la question suivie de « Réponse rejetée
+par la vérification ».
 
 Un coup questionné est toujours commenté, même tactique ou dans une partie pliée, quel
 que soit le camp (même avec `--player`). Les questions ne comptent pas dans K : avec

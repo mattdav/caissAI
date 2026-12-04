@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import shutil
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -144,7 +145,9 @@ def test_ligne_hors_dossier_rejetee(tmp_path: Path) -> None:
     game = chess.pgn.read_game(io.StringIO(out))
     assert game is not None
     node = next(n for n in game.mainline() if n.ply() == 13)
-    assert "Fe6" not in node.comment
+    assert node.comment.startswith(_QUESTION_H3)
+    assert "Réponse rejetée par la vérification" in node.comment
+    assert "rien" not in node.comment
 
 
 def test_lignes_du_joueur_plafonnees(caplog: pytest.LogCaptureFixture) -> None:
@@ -208,3 +211,39 @@ def test_sortie_caissai_ignoree(
         out = _run(tmp_path, "out.pgn", None, pgn)
     assert not out.exists()
     assert "sortie de caissAI" in caplog.text
+
+
+def test_question_rejetee_relancee(
+    tmp_path: Path, data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    calls = {"n": 0}
+
+    def invente_une_fois(i: int, item: dict[str, Any]) -> dict[str, Any]:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            item["commentaire"] = "Après 7.c3 Fe6, rien."
+        return item
+
+    llm = _Llm(invente_une_fois)
+    out = _annotate(tmp_path, llm, pgn=_PGN_315, deep_comments=0)
+    assert len(llm.bodies) == 2
+    assert [d["demi_coup"] for d in _dossiers(llm.bodies[1])] == [13]
+    assert "rejeté par la vérification : ligne absente" in llm.bodies[1]["input"]
+    game = chess.pgn.read_game(io.StringIO(out))
+    assert game is not None
+    node = next(n for n in game.mainline() if n.ply() == 13)
+    assert node.comment.startswith(_QUESTION_H3)
+    assert "Que change ce coup ?" in node.comment
+    assert "Réponse rejetée" not in node.comment
+
+    shutil.rmtree(data_dir / "cache")
+    llm = _Llm(lambda i, item: {**item, "commentaire": "Après 7.c3 Fe6, rien."})
+    with caplog.at_level(logging.WARNING):
+        out = _annotate(tmp_path, llm, "deux.pgn", pgn=_PGN_315, deep_comments=0)
+    assert len(llm.bodies) == 2  # un seul nouvel essai
+    game = chess.pgn.read_game(io.StringIO(out))
+    assert game is not None
+    node = next(n for n in game.mainline() if n.ply() == 13)
+    assert node.comment.startswith(_QUESTION_H3)
+    assert "Réponse rejetée par la vérification : ligne absente" in node.comment
+    assert "sans réponse" in caplog.text

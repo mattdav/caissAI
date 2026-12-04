@@ -465,6 +465,16 @@ def _recent_moves(node: chess.pgn.GameNode) -> list[str]:
     return moves
 
 
+def _played_continuation(node: chess.pgn.GameNode) -> list[Move]:
+    """Coup de `node` puis la suite de la ligne principale, `PV_PLIES` au plus."""
+    moves: list[Move] = []
+    current: chess.pgn.GameNode | None = node
+    while current is not None and current.move is not None and len(moves) < PV_PLIES:
+        moves.append(current.move)
+        current = current.next()
+    return moves
+
+
 def _key_squares(structure: dict[str, dict[str, Any]]) -> list[str]:
     """Cases devant les pions isolés ou passés des deux camps."""
     squares: list[str] = []
@@ -617,6 +627,7 @@ def _dossier(
         "trait": "blancs" if color else "noirs",
         "coup_joue": board.san(played),
         "derniers_coups": _recent_moves(node),
+        "suite_de_la_partie": _san_line(board, _played_continuation(node)),
         "stockfish": {
             "lignes": lines,
             "ligne_jouee": {

@@ -52,6 +52,7 @@ src/caissAI/
 ├── bin/
 │   ├── annotator.py         # Orchestration haut niveau (les 2 modes d'exécution)
 │   ├── game_analyzer.py     # Pipeline d'analyse (process_game et sous-fonctions)
+│   ├── nags.py              # Critères `!?` (P_err) et `!!` (Stockfish seul), seuils nommés
 │   ├── llm_comments.py      # Commentaires qualitatifs : requête, vérification, cache, Batch
 │   ├── moments.py           # Moments clés (score, sélection, dossiers de faits)
 │   ├── paths.py             # Résolution CAISSAI_DATA_DIR / CAISSAI_LOG_DIR / CAISSAI_PGN
@@ -77,7 +78,7 @@ annotator.comment_games_from_file() / comment_game_from_input_dir()
   │  une copie nettoyée de la partie du joueur (utils.copy_game + clean_game)
   │
   ▼  game_analyzer.classify_opening()       -> Game   (headers ECO/Opening, commentaire dernier coup théorique)
-  ▼  game_analyzer.extract_game_data()      -> DataFrame  (nœud, coup, ELO, coup forcé, coup zéro)
+  ▼  game_analyzer.extract_game_data()      -> DataFrame  (nœud, coup, ELO, coup forcé)
   ▼  game_analyzer.get_move_probs()         -> DataFrame  (Maia2 : proba du coup joué vs coup le plus probable)
   ▼  game_analyzer.evaluate_game()          -> DataFrame  (Stockfish en parallèle, ThreadPoolExecutor)
        └─ get_position_depth()              -> int        (2 analyses rapides pour mesurer la complexité)
@@ -112,9 +113,14 @@ Plus l'ELO est élevé, plus la courbe est abrupte.
 | Delta ES ≤ −0.20 **et** delta avantage ≥ 3 | `??` Gaffe |
 | Delta ES ≤ −0.20 **ou** (≤ −0.10 et delta ≥ 2) | `?` Erreur |
 | Delta ES ≤ −0.05 et delta ≥ 1 | `?!` Douteux |
-| ES > 0.5, proba ≤ 20 %, coup zéro, +ES ≥ 0.20 vs coup le plus probable | `!!` Brillant |
+| Stockfish seul (`nags.is_brilliant`) : coup à ≤ 0.02 d'ES du meilleur, écart ≥ 0.15 avec le 2e coup (MultiPV 2), ES ≥ 0.5 (ou gain ≥ 0.20 sur le 2e coup), et sacrifice, coup tranquille ou coup absent de l'analyse rapide | `!!` Brillant |
 | +ES ≥ 0.10 sur 2 coups, delta ≥ 2 | `!` Bon coup |
-| ES > 0.5, prochain coup adverse probable et mauvais | `!?` Intéressant |
+| `P_err` (`nags.is_speculative`) : coup à ≤ 0.05 d'ES du meilleur, `P_err` après le coup − `P_err` après le meilleur coup ≥ 0.25, `P_err` ≥ 0.40, réponse adverse la plus probable perdante ⇒ ≥ 2× la 2e, réponses perdant ≥ 0.30 d'ES écartées | `!?` Piégeux |
+
+`P_err` est la somme des probabilités Maia des réponses adverses qui perdent au
+moins 0.10 d'ES (et moins de 0.30) par rapport à la meilleure réponse. Les seuils
+sont des constantes nommées de `bin/nags.py`. La colonne `move_probs` (distribution
+complète de Maia2) doit être conservée par `get_move_probs`.
 
 ## Modules — détail
 
@@ -209,12 +215,17 @@ adverse contrôlées par chaque camp, avantage d'espace).
 - `resolve_deep_comments(cli_value)` — CLI > `CAISSAI_DEEP_COMMENTS` > 4 ; `ValueError` si invalide.
 - `build_request`, `parse_response`, `request_comments` — requête Responses (schéma JSON strict,
   préfixe stable en `instructions`) ; `parse_response` rejette ligne illégale ou absente du dossier,
-  évaluation hors ±0,05, thème invalide.
+  évaluation hors ±0,05, commentaire vide ; `idee_cle` trop longue et `theme` hors liste sont ignorés.
+- `complete_result` — vérifie, redemande une fois chaque moment questionné rejeté ou absent
+  (appel direct, aussi en Batch), puis met en cache seulement un résultat sans moment manquant ;
+  un second échec donne `Réponse rejetée par la vérification : <défaut>.` sur le coup.
+- Dossier : `suite_de_la_partie` (coups réellement joués) est la seule description de la partie ;
+  le reste est de l'analyse. `PROMPT_VERSION` 4.
 - `cache_key` (PGN, K, camp, modèle, version du prompt), `load_cache`, `save_cache` — un JSON par partie sous `<CAISSAI_DATA_DIR>/cache/`.
 - `apply_comments` — commentaire sur le coup joué, une seule variante (`lignes[0].pv`,
   remplace la chiffrée), résumé en fin de partie.
 - `run_batch`, `finish_pending` — API Batch (`--batch`).
-- Exemple de référence : `config/commentaire_reference.txt` (ressource packagée).
+- Exemples de référence (deux réponses à des questions) : `config/commentaire_reference.txt` (ressource packagée).
 
 ### `bin/moments.py`
 

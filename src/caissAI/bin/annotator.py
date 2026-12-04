@@ -76,7 +76,9 @@ def _flush_batch(client: OpenAI, deferred: _Deferred) -> None:
     texts = llm_comments.run_batch(client, pendings) if pendings else {}
     for game, pending, write in deferred:
         if pending is not None:
-            llm_comments.finish_pending(game, pending, texts.get(pending.custom_id))
+            llm_comments.finish_pending(
+                client, game, pending, texts.get(pending.custom_id)
+            )
         write(game)
 
 

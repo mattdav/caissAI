@@ -18,9 +18,9 @@ from openai import OpenAI
 from caissAI.bin import annotator, game_analyzer, llm_comments
 from tests.unit.test_moments import (
     _PGN_316,
+    _fake_engine,
     _fake_evaluate,
     _fake_move_probs,
-    _FakeEngine,
 )
 
 _MARKER = "Dossiers de faits des moments à commenter :\n"
@@ -83,7 +83,7 @@ def _annotate(
         patch.object(game_analyzer, "get_move_probs", _fake_move_probs),
         patch.object(game_analyzer, "evaluate_game", _fake_evaluate),
         patch.object(
-            chess.engine.SimpleEngine, "popen_uci", return_value=_FakeEngine()
+            chess.engine.SimpleEngine, "popen_uci", return_value=_fake_engine()
         ),
         patch.object(llm.client.responses, "create", side_effect=llm.create),
     ):
@@ -306,3 +306,63 @@ def test_reponse_inexploitable_sans_cache(tmp_path: Path, data_dir: Path) -> Non
     pgn = _annotate(tmp_path, _Llm(raw="pas du JSON"))
     assert pgn == _annotate(tmp_path, _Llm(), "libre.pgn", comment=False)
     assert not list((data_dir / "cache").glob("*.json"))
+
+
+def _cite_suite(dossier: dict[str, Any]) -> str:
+    """Les trois premiers demi-coups réellement joués, numérotés, en français."""
+    first, second, third = dossier["suite_de_la_partie"][:3]
+    number = (dossier["demi_coup"] + 1) // 2
+    if dossier["demi_coup"] % 2:
+        return f"{number}.{first} {second} {number + 1}.{third}"
+    return f"{number}…{first} {number + 1}.{second} {third}"
+
+
+def test_suite_de_la_partie_citable(tmp_path: Path) -> None:
+    cites: list[str] = []
+    llm = _Llm()
+
+    def cite(i: int, item: dict[str, Any]) -> dict[str, Any]:
+        if i == 0:
+            dossier = _dossiers(llm.bodies[-1])[0]
+            cites.append(_cite_suite(dossier))
+            item["commentaire"] += f" La partie a suivi {cites[0]}."
+        return item
+
+    llm.edit = cite
+    pgn = _annotate(tmp_path, llm, "suite.pgn")
+    dossier = _dossiers(llm.bodies[0])[0]
+    assert len(dossier["suite_de_la_partie"]) == 8
+    assert cites[0] in pgn
+    assert pgn.count("Que change ce coup ?") == 4  # aucun rejet
+    assert "suite_de_la_partie" in llm.bodies[0]["instructions"]
+
+
+def test_idee_cle_longue_non_bloquante(tmp_path: Path, data_dir: Path) -> None:
+    def longue(i: int, item: dict[str, Any]) -> dict[str, Any]:
+        item["idee_cle"] = " ".join(["mot"] * 20)
+        item["theme"] = "inconnu"
+        return item
+
+    pgn = _annotate(tmp_path, _Llm(longue), "longue.pgn")
+    assert pgn.count("Que change ce coup ?") == 4
+    (cache,) = (data_dir / "cache").glob("*.json")
+    for item in json.loads(cache.read_text(encoding="utf-8"))["moments"]:
+        assert "idee_cle" not in item
+        assert "theme" not in item
+
+
+def test_cache_sans_rejet(tmp_path: Path, data_dir: Path) -> None:
+    def rejette(i: int, item: dict[str, Any]) -> dict[str, Any]:
+        if i == 0:
+            item["commentaire"] += " Après 12.Dh5 Cf6 13.Dxf7 tout s'effondre."
+        return item
+
+    llm = _Llm(rejette)
+    _annotate(tmp_path, llm, "un.pgn")
+    assert len(llm.bodies) == 1
+    assert not list((data_dir / "cache").glob("*.json"))  # le trou n'est pas figé
+    llm.edit = None
+    pgn = _annotate(tmp_path, llm, "deux.pgn")
+    assert len(llm.bodies) == 2  # le moment est redemandé, pas servi par le cache
+    assert pgn.count("Que change ce coup ?") == 4
+    assert len(list((data_dir / "cache").glob("*.json"))) == 1
