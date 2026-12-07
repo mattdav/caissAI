@@ -57,7 +57,7 @@ _PIECE_VALUES: dict[int, int] = {
 class Replies:
     """Réponses adverses après un coup."""
 
-    #: Distribution Maia ``{coup UCI: probabilité}`` de l'adversaire.
+    #: Distribution Toby ``{coup UCI: probabilité}`` de l'adversaire.
     probs: dict[str, float]
     #: ES de l'adversaire après chacune de ses réponses légales ``{coup UCI: ES}``.
     es: dict[str, float]
@@ -117,7 +117,7 @@ def p_err(replies: Replies) -> float:
         replies: Réponses adverses d'une position.
 
     Returns:
-        float: Somme des probabilités Maia des réponses perdantes plausibles.
+        float: Somme des probabilités Toby des réponses perdantes plausibles.
     """
     losing = losing_replies(replies)
     return sum((prob for move, prob in replies.probs.items() if move in losing), 0.0)
@@ -168,7 +168,7 @@ def is_speculative(es_after_before_delta: float, trap: Trap) -> bool:
 def is_brilliant(
     es_before_move: float, es_after_move: float, brilliance: Brilliance
 ) -> bool:
-    """Critère `!!` : le coup brillant, sans aucune probabilité Maia.
+    """Critère `!!` : le coup brillant, sans aucune probabilité Toby.
 
     Args:
         es_before_move: ES du meilleur coup avant le coup, pour le joueur.

@@ -10,6 +10,7 @@ from caissAI.bin.paths import (
     resolve_log_dir,
     resolve_path,
     resolve_pgn_path,
+    resolve_toby_path,
 )
 
 
@@ -90,3 +91,10 @@ def test_resolve_pgn_path_none_si_rien_de_defini(
 ) -> None:
     monkeypatch.delenv("CAISSAI_PGN", raising=False)
     assert resolve_pgn_path(None) is None
+
+
+def test_resolve_toby_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert resolve_toby_path() == ""
+    monkeypatch.setenv("CAISSAI_TOBY_PATH", " /opt/Toby/toby ")
+    assert resolve_toby_path() == "/opt/Toby/toby"
+    assert resolve_toby_path("/autre/toby") == "/autre/toby"

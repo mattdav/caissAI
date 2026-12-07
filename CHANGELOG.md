@@ -22,6 +22,7 @@ Do not manually edit the generated sections.
 
 ### Feat
 
+- Toby 2.0 (moteur UCI, processus séparé) remplace Maia2 pour `move_probs`, `likeliest_move`, `likeliest_move_proba` et `played_move_proba` ; un coup absent de sa sortie vaut 0 ; réglages `CAISSAI_TOBY_PATH` (obligatoire hors `--list`), `CAISSAI_RATING_SOURCE` (défaut FIDE), `CAISSAI_TIME_CONTROL` (défaut Classical, remplacé par l'en-tête PGN `TimeControl` quand il est lisible) ; Maia2 et `CAISSAI_MAIA2_DIR` supprimés (CAI-002)
 - NAG `!?` (coup piégeux) fondé sur `P_err`, la somme des probabilités des réponses adverses perdantes, avec ses cinq conditions ; `!!` (coup brillant) fondé sur Stockfish seul (coup quasi unique, sacrifice, coup tranquille ou trouvé tard), sans probabilité Maia ni condition sur les prises et coups de pion ; le commentaire de `!?` et de `!!` affiche les nouveaux chiffres (SPEC-003, CAI-004). Change les annotations produites.
 - `get_move_probs` ajoute la colonne `move_probs` (distribution complète de Maia2) (CAI-004)
 - commentaires qualitatifs : un appel LLM par partie (K moments + résumé), sortie vérifiée, cache, `--deep-comments`, `--batch`, `CAISSAI_DEEP_COMMENTS` (SPEC-003, CAI-006)

@@ -13,7 +13,6 @@ import pandas as pd
 import pytest
 from chess import Board, Move
 from chess.engine import Cp, PovScore
-from maia2.main import MAIA2Model
 
 from caissAI.bin import nags
 from caissAI.bin.game_analyzer import evaluate_candidates, get_nags
@@ -27,13 +26,14 @@ from caissAI.bin.nags import (
     passes_p_err_thresholds,
     static_exchange,
 )
+from tests.conftest import make_fake_toby
 
 _ELO = 1500
 _GOOD, _LOSING, _SILLY = 0.60, 0.40, 0.20  # ES adverse : bonne / perdante / loufoque
 
 
 def _replies(*moves: tuple[str, float, float]) -> Replies:
-    """Réponses `(coup, probabilité Maia, ES adverse)`."""
+    """Réponses `(coup, probabilité Toby, ES adverse)`."""
     return Replies(
         probs={move: prob for move, prob, _ in moves},
         es={move: es for move, _, es in moves},
@@ -204,8 +204,8 @@ def test_brilliant_coup_tranquille() -> None:
     assert chess.pgn.NAG_BRILLIANT_MOVE in _after_300()
 
 
-def test_brilliant_independant_de_maia() -> None:
-    # Le coup a 90 % de probabilité Maia : `!!` quand même, rien de Maia n'entre.
+def test_brilliant_independant_de_toby() -> None:
+    # Le coup a 90 % de probabilité Toby : `!!` quand même, rien de Toby n'entre.
     game = chess.pgn.Game()
     game.headers["WhiteElo"] = game.headers["BlackElo"] = str(_ELO)
     node = game.add_variation(Move.from_uci("e2e4"))
@@ -239,7 +239,7 @@ def test_brilliant_independant_de_maia() -> None:
             "popen_uci",
             return_value=_lines_engine([("g1f3", 300), ("b1c3", -100)]),
         ):
-            df = evaluate_candidates(df, Path("stockfish"), MAIA2Model(), 1)
+            df = evaluate_candidates(df, Path("stockfish"), make_fake_toby()[0], 1)
         row = df.iloc[0]
         assert row["trap"] is None
         result = get_nags(
@@ -318,7 +318,7 @@ def test_sacrifice_echange_statique_perdant() -> None:
 def test_candidat_piege_evalue_apres_le_meilleur_coup() -> None:
     # Les Noirs jouent e5 au lieu du meilleur d5. Après e5, 90 % des réponses
     # perdent (le 1er coup légal est la seule bonne réponse) ; après d5, la
-    # distribution Maia est concentrée sur la bonne réponse.
+    # distribution Toby est concentrée sur la bonne réponse.
     game = chess.pgn.Game()
     game.headers["WhiteElo"] = game.headers["BlackElo"] = str(_ELO)
     node = game.add_variation(Move.from_uci("e2e4")).add_variation(
@@ -353,13 +353,9 @@ def test_candidat_piege_evalue_apres_le_meilleur_coup() -> None:
         patch.object(
             chess.engine.SimpleEngine, "popen_uci", return_value=_engine(analyse)
         ),
-        patch(
-            "caissAI.bin.game_analyzer.inference.inference_each",
-            return_value=(best_dist, 0.5),
-        ),
     ):
         df = evaluate_candidates(
-            pd.DataFrame([row]), Path("stockfish"), MAIA2Model(), 1
+            pd.DataFrame([row]), Path("stockfish"), make_fake_toby(best_dist)[0], 1
         )
     trap = df.iloc[0]["trap"]
     assert isinstance(trap, Trap)

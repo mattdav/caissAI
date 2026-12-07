@@ -11,7 +11,7 @@ Variables reconnues :
     CAISSAI_PGN        Fichier PGN traité par défaut (équivaut à --pgn)
     CAISSAI_DATA_DIR   Dossier data/ (input/ et output/), hors du package installé
     CAISSAI_LOG_DIR    Dossier des journaux applicatifs
-    CAISSAI_MAIA2_DIR  Dossier des poids Maia2 (``blitz_model.pt``)
+    CAISSAI_TOBY_PATH  Exécutable (ou commande de lancement) de Toby
 
 ``config/lichess_eco.parquet`` reste packagé : c'est une donnée de référence
 livrée avec le code, jamais écrite à l'exécution, donc hors du périmètre de
@@ -102,28 +102,25 @@ def resolve_log_dir(cli_value: str | None = None) -> Path:
     return resolve_path(cli_value, "CAISSAI_LOG_DIR", default_state_dir() / "log")
 
 
-def resolve_maia2_dir(cli_value: str | None = None) -> Path:
-    """Résout le dossier des poids Maia2 (``blitz_model.pt``).
+def resolve_toby_path(cli_value: str | None = None) -> str:
+    """Résout le chemin de Toby, moteur UCI de coups humains.
 
-    ``maia2.model.from_pretrained`` télécharge ses poids dans ``save_root``,
-    dont le défaut ``./maia2_models`` est **relatif au répertoire courant**.
-    Sans cette résolution explicite, un lancement depuis un autre dossier
-    provoque un nouveau téléchargement de plusieurs centaines de Mo.
-
-    Le défaut reproduit le comportement de maia2 (``./maia2_models``) pour
-    rester compatible avec les installations existantes.
+    Précédence : argument CLI > ``CAISSAI_TOBY_PATH``. Le réglage est
+    obligatoire (hors ``--list``), comme ``STOCKFISH_PATH`` : aucun défaut.
+    La valeur peut être un chemin d'exécutable ou une commande de lancement,
+    elle n'est donc ni développée en ``Path`` ni vérifiée ici.
 
     Args:
         cli_value: Valeur passée en argument CLI, ou None.
 
     Returns:
-        Chemin résolu (peut ne pas encore exister ; maia2 le crée au besoin).
+        Chemin ou commande de lancement, ou chaîne vide si rien n'est renseigné.
 
     Examples:
-        >>> resolve_maia2_dir().name
-        'maia2_models'
+        >>> resolve_toby_path("/opt/Toby/toby")
+        '/opt/Toby/toby'
     """
-    return resolve_path(cli_value, "CAISSAI_MAIA2_DIR", Path("maia2_models"))
+    return cli_value or os.environ.get("CAISSAI_TOBY_PATH", "").strip()
 
 
 def resolve_pgn_path(cli_value: str | None) -> Path | None:

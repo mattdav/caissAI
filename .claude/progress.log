@@ -121,3 +121,10 @@ Points ouverts (reportés au rapport final utilisateur) :
   - tests/unit/test_llm_comments.py
 
 ---
+
+## Session du 2026-12-07 20:50 — CAI-002
+
+**Fichiers modifiés :**
+  - src/caissAI/bin/toby.py
+
+---

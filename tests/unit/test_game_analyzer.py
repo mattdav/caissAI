@@ -1,7 +1,7 @@
 """Unit tests for caissAI.bin.game_analyzer.
 
 Pure calculation functions are tested directly.
-Functions that depend on Stockfish or Maia2 are tested with mocks.
+Functions that depend on Stockfish or Toby are tested with mocks.
 """
 
 from pathlib import Path
@@ -15,7 +15,6 @@ import pandas as pd
 import pytest
 from chess import Move
 from chess.engine import Cp, PovScore
-from maia2.main import MAIA2Model
 
 from caissAI.bin.game_analyzer import (
     classify_opening,
@@ -29,6 +28,7 @@ from caissAI.bin.game_analyzer import (
     get_nags,
     get_position_depth,
 )
+from tests.conftest import make_fake_toby
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -468,7 +468,7 @@ class TestGetPositionDepth:
 
 
 # ---------------------------------------------------------------------------
-# get_move_probs – mocked Maia2
+# get_move_probs – simulated Toby
 # ---------------------------------------------------------------------------
 
 
@@ -489,67 +489,48 @@ class TestGetMoveProbs:
             }
         )
 
-    @patch("caissAI.bin.game_analyzer.inference")
-    def test_adds_likeliest_move_column(self, mock_inference: MagicMock) -> None:
-        mock_inference.prepare.return_value = MagicMock()
-        move_probs = {"e2e4": 0.45, "d2d4": 0.30, "g1f3": 0.25}
-        mock_inference.inference_each.return_value = (move_probs, 0.55)
+    def test_adds_likeliest_move_column(self) -> None:
+        toby, _ = make_fake_toby({"e2e4": 0.45, "d2d4": 0.30, "g1f3": 0.25})
 
-        df = get_move_probs(self._make_df(), MagicMock(spec=MAIA2Model))
+        df = get_move_probs(self._make_df(), toby)
 
         assert "likeliest_move" in df.columns
         assert df["likeliest_move"].iloc[0] == Move.from_uci("e2e4")
 
-    @patch("caissAI.bin.game_analyzer.inference")
-    def test_adds_probability_columns(self, mock_inference: MagicMock) -> None:
-        mock_inference.prepare.return_value = MagicMock()
-        move_probs = {"e2e4": 0.45, "d2d4": 0.30}
-        mock_inference.inference_each.return_value = (move_probs, 0.55)
+    def test_adds_probability_columns(self) -> None:
+        toby, _ = make_fake_toby({"e2e4": 0.45, "d2d4": 0.30})
 
-        df = get_move_probs(self._make_df(), MagicMock(spec=MAIA2Model))
+        df = get_move_probs(self._make_df(), toby)
 
         assert "likeliest_move_proba" in df.columns
         assert "played_move_proba" in df.columns
         assert df["likeliest_move_proba"].iloc[0] == pytest.approx(0.45)
         assert df["played_move_proba"].iloc[0] == pytest.approx(0.45)
 
-    @patch("caissAI.bin.game_analyzer.inference")
-    def test_played_move_proba_differs_from_likeliest_when_not_top(
-        self, mock_inference: MagicMock
-    ) -> None:
+    def test_played_move_proba_differs_from_likeliest_when_not_top(self) -> None:
         """When the played move is not the likeliest, played_move_proba < likeliest."""
-        mock_inference.prepare.return_value = MagicMock()
         # Likeliest is d2d4, but the node was created with e2e4
-        move_probs = {"d2d4": 0.60, "e2e4": 0.25, "g1f3": 0.15}
-        mock_inference.inference_each.return_value = (move_probs, 0.55)
+        toby, _ = make_fake_toby({"d2d4": 0.60, "e2e4": 0.25, "g1f3": 0.15})
 
-        df = get_move_probs(self._make_df(), MagicMock(spec=MAIA2Model))
+        df = get_move_probs(self._make_df(), toby)
 
         assert df["likeliest_move_proba"].iloc[0] == pytest.approx(0.60)
         assert df["played_move_proba"].iloc[0] == pytest.approx(0.25)
 
-    @patch("caissAI.bin.game_analyzer.inference")
-    def test_move_probs_keeps_full_distribution(
-        self, mock_inference: MagicMock
-    ) -> None:
-        mock_inference.prepare.return_value = MagicMock()
-        move_probs = {"e2e4": 0.45, "d2d4": 0.30, "g1f3": 0.25}
-        mock_inference.inference_each.return_value = (move_probs, 0.55)
+    def test_move_probs_keeps_full_distribution(self) -> None:
+        toby, _ = make_fake_toby({"e2e4": 0.45, "d2d4": 0.30, "g1f3": 0.25})
 
-        df = get_move_probs(self._make_df(), MagicMock(spec=MAIA2Model))
+        df = get_move_probs(self._make_df(), toby)
 
-        assert df["move_probs"].iloc[0] == move_probs
+        assert df["move_probs"].iloc[0] == {"e2e4": 0.45, "d2d4": 0.30, "g1f3": 0.25}
 
-    @patch("caissAI.bin.game_analyzer.inference")
-    def test_calls_inference_once_per_row(self, mock_inference: MagicMock) -> None:
-        mock_inference.prepare.return_value = MagicMock()
-        move_probs = {"e2e4": 0.5}
-        mock_inference.inference_each.return_value = (move_probs, 0.5)
+    def test_calls_toby_once_per_row(self) -> None:
+        toby, fake = make_fake_toby({"e2e4": 1.0})
 
         df = self._make_df()
-        get_move_probs(df, MagicMock(spec=MAIA2Model))
+        get_move_probs(df, toby)
 
-        assert mock_inference.inference_each.call_count == len(df)
+        assert len(fake.calls) == len(df)
 
 
 # ---------------------------------------------------------------------------

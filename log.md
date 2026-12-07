@@ -23,3 +23,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-02
 
 - CAI-006 : retour de recette R1 : commentaire sur le coup joué (champ `placement` supprimé), une seule variante par moment, consigne et exemple de référence neutres (`PROMPT_VERSION` 2), modèle ajouté à la clé de cache. SPEC-003 § 3 mise à jour.
+
+## 2026-12-07
+
+- CAI-002 : Toby 2.0 remplace Maia2 (`bin/toby.py`, `CAISSAI_TOBY_PATH`, `CAISSAI_RATING_SOURCE`, `CAISSAI_TIME_CONTROL`), SPEC-002 passée en `superseded` (remplacée par SPEC-004), mesures M1–M4 refaites avec Toby 2.0 et Stockfish 19 dans SPEC-004. Change les probabilités humaines, donc les annotations `!?`.

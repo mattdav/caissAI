@@ -9,7 +9,6 @@ from typing import Any
 
 from beartype import beartype
 from chess.pgn import Game, read_game
-from maia2.main import MAIA2Model
 from openai import OpenAI
 from tqdm import tqdm
 
@@ -17,6 +16,7 @@ from caissAI.bin import llm_comments
 from caissAI.bin.game_analyzer import process_game
 from caissAI.bin.moments import annotated_plies, player_color, write_moments_json
 from caissAI.bin.paths import resolve_data_dir
+from caissAI.bin.toby import TobyEngine
 from caissAI.bin.utils import (
     clean_game,
     list_games,
@@ -67,7 +67,7 @@ def comment_games_from_file(
     output_path: Path,
     config_path: Path,
     engine_path: Path,
-    maia2_model: MAIA2Model,
+    toby: TobyEngine,
     n_workers: int,
     openai_client: OpenAI,
     comment: bool,
@@ -85,7 +85,7 @@ def comment_games_from_file(
         output_path: Fichier de sortie PGN pour les parties annotées.
         config_path: Chemin vers le dossier config/ de caissAI.
         engine_path: Chemin vers l'exécutable Stockfish.
-        maia2_model: Modèle Maia2 initialisé.
+        toby: Toby, ouvert comme moteur UCI.
         n_workers: Nombre de workers CPU.
         openai_client: Client OpenAI.
         comment: Si True, demande un résumé GPT de chaque partie.
@@ -136,7 +136,7 @@ def comment_games_from_file(
                 cleaned,
                 config_path,
                 engine_path,
-                maia2_model,
+                toby,
                 n_workers,
                 openai_client,
                 comment,
@@ -176,7 +176,7 @@ def comment_game_from_input_dir(
     data_path: Path,
     config_path: Path,
     engine_path: Path,
-    maia2_model: MAIA2Model,
+    toby: TobyEngine,
     n_workers: int,
     openai_client: OpenAI,
     comment: bool,
@@ -191,7 +191,7 @@ def comment_game_from_input_dir(
         data_path: Chemin vers le dossier data/ du package.
         config_path: Chemin vers le dossier config/ de caissAI.
         engine_path: Chemin vers l'exécutable Stockfish.
-        maia2_model: Modèle Maia2 initialisé.
+        toby: Toby, ouvert comme moteur UCI.
         n_workers: Nombre de workers CPU.
         openai_client: Client OpenAI.
         comment: Si True, demande un résumé GPT de chaque partie.
@@ -225,7 +225,7 @@ def comment_game_from_input_dir(
                         pgn_game,
                         config_path,
                         engine_path,
-                        maia2_model,
+                        toby,
                         n_workers,
                         openai_client,
                         comment,

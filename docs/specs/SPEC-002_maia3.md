@@ -3,8 +3,8 @@ type: Spec
 id: SPEC-002
 title: "Diagnostic d'intégration de Maia-3 dans caissAI"
 description: "Établir comment obtenir de Maia-3 la probabilité de chaque coup joué, à quel coût, et ce que change sa licence AGPL-3.0."
-status: draft
-superseded-by:
+status: superseded
+superseded-by: SPEC-004
 work-item:
 tags: [python, chess, maia3, diagnostic]
 timestamp: 2026-11-18

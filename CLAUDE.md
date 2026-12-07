@@ -15,7 +15,7 @@ CaïssAI prend un fichier PGN en entrée et produit une version annotée qui :
 
 1. Identifie l'ouverture (code ECO + nom) depuis la base Lichess (~3 500 ouvertures)
 2. Évalue chaque coup avec Stockfish (profondeur adaptée à la complexité de la position)
-3. Mesure la probabilité humaine de chaque coup avec Maia2 (modèle imitant un joueur du même niveau)
+3. Mesure la probabilité humaine de chaque coup avec Toby 2.0 (moteur UCI imitant un joueur du même niveau, lancé en processus séparé)
 4. Attribue des NAGs (`!!` `!` `?!` `?` `??` `!?`) selon la formule d'espérance de gain d'Oracle
 5. Commente les coups annotés en français (espérance de gain, alternatives)
 6. Un seul appel LLM par partie rédige les commentaires des K moments clés (`--deep-comments`, défaut 4) et le résumé en 3 phrases, vérifiés localement, mis en cache *(optionnel, désactivable avec `--no-comment`)*
@@ -76,7 +76,7 @@ annotator.comment_games_from_file() / comment_game_from_input_dir()
   │
   ▼  game_analyzer.classify_opening()       -> Game   (headers ECO/Opening, commentaire dernier coup théorique)
   ▼  game_analyzer.extract_game_data()      -> DataFrame  (nœud, coup, ELO, coup forcé)
-  ▼  game_analyzer.get_move_probs()         -> DataFrame  (Maia2 : proba du coup joué vs coup le plus probable)
+  ▼  game_analyzer.get_move_probs()         -> DataFrame  (Toby : proba du coup joué vs coup le plus probable)
   ▼  game_analyzer.evaluate_game()          -> DataFrame  (Stockfish en parallèle, ThreadPoolExecutor)
        └─ get_position_depth()              -> int        (2 analyses rapides pour mesurer la complexité)
        └─ get_eval()                        -> PovScore    (analyse finale à la profondeur calculée)
@@ -113,10 +113,10 @@ Plus l'ELO est élevé, plus la courbe est abrupte.
 | +ES ≥ 0.10 sur 2 coups, delta ≥ 2 | `!` Bon coup |
 | `P_err` (`nags.is_speculative`) : coup à ≤ 0.05 d'ES du meilleur, `P_err` après le coup − `P_err` après le meilleur coup ≥ 0.25, `P_err` ≥ 0.40, réponse adverse la plus probable perdante ⇒ ≥ 2× la 2e, réponses perdant ≥ 0.30 d'ES écartées | `!?` Piégeux |
 
-`P_err` est la somme des probabilités Maia des réponses adverses qui perdent au
+`P_err` est la somme des probabilités Toby des réponses adverses qui perdent au
 moins 0.10 d'ES (et moins de 0.30) par rapport à la meilleure réponse. Les seuils
 sont des constantes nommées de `bin/nags.py`. La colonne `move_probs` (distribution
-complète de Maia2) doit être conservée par `get_move_probs`.
+complète de Toby ; un coup absent vaut 0) doit être conservée par `get_move_probs`.
 
 ## Modules — détail
 
@@ -124,7 +124,7 @@ complète de Maia2) doit être conservée par `get_move_probs`.
 
 - `main()` — parse les arguments, charge `.env` (`find_dotenv(usecwd=True)`,
   repli sur la racine du package), résout `config/`, `CAISSAI_LOG_DIR`,
-  `CAISSAI_MAIA2_DIR`, puis bascule entre mode `--pgn` et mode dossier
+  `CAISSAI_TOBY_PATH`, puis bascule entre mode `--pgn` et mode dossier
   `input/output`.
 - `--list` sort avant toute validation d'env (ni clé API ni Stockfish requis).
 - Résolution `OPENAI_MODEL` → `CAISSAI_OPENAI_MODEL` : si la variable
@@ -140,10 +140,23 @@ complète de Maia2) doit être conservée par `get_move_probs`.
 - `resolve_data_dir()`, `resolve_log_dir()`, `resolve_pgn_path()` —
   spécialisations pour `CAISSAI_DATA_DIR`, `CAISSAI_LOG_DIR`, `CAISSAI_PGN`.
   `resolve_pgn_path()` seul peut renvoyer `None` (mode dossier classique).
-- `resolve_maia2_dir()` — `CAISSAI_MAIA2_DIR`, passé en `save_root` à
-  `maia2.model.from_pretrained`. Le défaut de maia2 (`./maia2_models`) est
-  relatif au répertoire courant : sans cette variable, lancer caissAI depuis
-  un autre dossier retélécharge les poids (plusieurs centaines de Mo).
+- `resolve_toby_path(cli_value=None) -> str` — `CAISSAI_TOBY_PATH`, sans
+  défaut (obligatoire hors `--list`) ; chemin d'exécutable ou commande de
+  lancement, ni développé ni vérifié ici.
+
+### `bin/toby.py`
+
+- `TobyEngine` — Toby 2.0 ouvert comme moteur UCI (`launch`, `move_probs`,
+  `close`, usage en `with`), réutilisé d'une position à l'autre. Il fixe
+  `Display=Nibbler`, `Rating Source`, puis par position `White Rating`,
+  `Black Rating` (selon le camp, pas selon le trait) et `Time Control`.
+  Aucun code de Toby n'entre dans caissAI (AGPL v3) : seulement le protocole UCI.
+- `read_distribution(lines)` — lit le **dernier** bloc `info string` (le
+  premier est provisoire) ; un coup absent a une probabilité nulle.
+- `time_control_from_header` — `TimeControl` PGN → `Classical`/`Rapid`/`Blitz`,
+  `None` si illisible. `launch_command` — résout `CAISSAI_TOBY_PATH`.
+- Limite `nodes=1` + `multipv=500` : une limite de temps couperait la sortie
+  au bloc provisoire.
 
 ### `bin/utils.py`
 
@@ -172,8 +185,6 @@ complète de Maia2) doit être conservée par `get_move_probs`.
 
 ### `bin/game_analyzer.py`
 
-- `MAIA2_ELO_OFFSET: int = 200` — décalage appliqué à l'ELO avant inférence
-  Maia2.
 - `process_game(...)` — orchestre le pipeline complet décrit ci-dessus.
 - `classify_opening`, `extract_game_data`, `get_move_probs`, `evaluate_game`,
   `get_position_depth`, `get_eval`, `get_nags`, `get_comment`, `df_to_pgn`,
@@ -222,13 +233,13 @@ adverse contrôlées par chaque camp, avantage d'espace).
 ### `bin/annotator.py`
 
 - `comment_games_from_file(pgn_path, output_path, config_path, engine_path,
-  maia2_model, n_workers, openai_client, comment, openai_model, indices,
+  toby, n_workers, openai_client, comment, openai_model, indices,
   player)` — mode `--pgn` : lit un PGN multi-parties, filtre via
   `select_games`, traite chaque partie retenue avec un `try/except` par
   partie (avertissement et passage à la suivante en cas d'échec), écrit en
   mode append.
 - `comment_game_from_input_dir(data_path, config_path, engine_path,
-  maia2_model, n_workers, openai_client, comment, openai_model)` — mode
+  toby, n_workers, openai_client, comment, openai_model)` — mode
   classique `data/input/` → `data/output/`, sans filtrage, sans gestion
   d'exception par partie.
 - `__all__ = ["comment_game_from_input_dir", "comment_games_from_file",
@@ -242,6 +253,9 @@ adverse contrôlées par chaque camp, avantage d'espace).
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Oui (sauf `--list`) | Clé API OpenAI |
 | `STOCKFISH_PATH` | Oui (sauf `--list`) | Chemin absolu vers l'exécutable Stockfish |
+| `CAISSAI_TOBY_PATH` | Oui (sauf `--list`) | Chemin de l'exécutable de Toby 2.0 (moteur UCI, lancé en processus séparé) |
+| `CAISSAI_RATING_SOURCE` | Non | `Rating Source` de Toby (défaut : `FIDE`) |
+| `CAISSAI_TIME_CONTROL` | Non | Cadence de Toby : `Classical`, `Rapid` ou `Blitz` (défaut : `Classical`). L'en-tête PGN `TimeControl` la remplace quand il est lisible |
 | `CAISSAI_OPENAI_MODEL` | Non | Modèle GPT pour le résumé (défaut : `gpt-4.1`) |
 | `OPENAI_MODEL` | Non *(dépréciée)* | Ancien nom de `CAISSAI_OPENAI_MODEL`, lue en repli avec `logger.warning` |
 | `CAISSAI_PGN` | Non | Fichier PGN par défaut, équivaut à `--pgn` |
@@ -249,7 +263,6 @@ adverse contrôlées par chaque camp, avantage d'espace).
 | `CAISSAI_LOG_DIR` | Non | Dossier des journaux applicatifs. Défaut : `%LOCALAPPDATA%/caissAI/log` |
 | `CAISSAI_DEEP_COMMENTS` | Non | Moments commentés par le LLM (défaut 4 ; 0 = résumé seul) |
 | `CAISSAI_BATCH_POLL_SECONDS` | Non | Délai de polling de l'API Batch (défaut 60) |
-| `CAISSAI_MAIA2_DIR` | Non | Dossier des poids Maia2 (`blitz_model.pt`). Défaut : `./maia2_models`, **relatif au répertoire de lancement** |
 
 `.env` est chargé via `find_dotenv(usecwd=True)` avec repli sur la racine du
 package ; il est ignoré par git — ne jamais y committer une vraie clé.
@@ -289,7 +302,7 @@ package ; il est ignoré par git — ne jamais y committer une vraie clé.
 
 ## Règles importantes pour Claude Code
 
-1. Ne jamais modifier `.env`, `maia2_models/`, ou `src/caissAI/config/`
+1. Ne jamais modifier `.env` ou `src/caissAI/config/`
    sans demande explicite.
 2. Ne jamais committer `.env` ni une clé API en clair.
 3. Avant de toucher `bin/paths.py` ou la résolution `CAISSAI_DATA_DIR`/

@@ -9,7 +9,6 @@ from pathlib import Path
 
 import psutil
 from dotenv import find_dotenv, load_dotenv
-from maia2 import model
 from openai import OpenAI
 
 from caissAI.bin.annotator import comment_game_from_input_dir, comment_games_from_file
@@ -17,8 +16,14 @@ from caissAI.bin.llm_comments import resolve_deep_comments
 from caissAI.bin.paths import (
     resolve_data_dir,
     resolve_log_dir,
-    resolve_maia2_dir,
     resolve_pgn_path,
+    resolve_toby_path,
+)
+from caissAI.bin.toby import (
+    DEFAULT_RATING_SOURCE,
+    DEFAULT_TIME_CONTROL,
+    TobyEngine,
+    launch_command,
 )
 from caissAI.bin.utils import (
     get_folder_path,
@@ -51,7 +56,7 @@ def main() -> None:  # pragma: no cover
     parser = argparse.ArgumentParser(
         prog="caissAI",
         description=(
-            "Annote des parties d'échecs avec Maia2 + Stockfish + GPT.\n\n"
+            "Annote des parties d'échecs avec Toby + Stockfish + GPT.\n\n"
             "Sans --pgn : traite tous les fichiers PGN du dossier data/input/.\n"
             "Avec --pgn  : traite les parties sélectionnées du fichier indiqué."
         ),
@@ -107,7 +112,7 @@ def main() -> None:  # pragma: no cover
     parser.add_argument(
         "--no-comment",
         action="store_true",
-        help="Désactive le résumé GPT (annotation Stockfish + Maia2 uniquement).",
+        help="Désactive le résumé GPT (annotation Stockfish + Toby uniquement).",
     )
     parser.add_argument(
         "--moments-json",
@@ -175,6 +180,7 @@ def main() -> None:  # pragma: no cover
 
     openai_api_key = os.environ.get("OPENAI_API_KEY", "")
     stockfish_path_str = os.environ.get("STOCKFISH_PATH", "")
+    toby_path_str = resolve_toby_path()
 
     legacy_openai_model = os.environ.get("OPENAI_MODEL", "").strip()
     if legacy_openai_model:
@@ -190,6 +196,8 @@ def main() -> None:  # pragma: no cover
         missing.append("OPENAI_API_KEY")
     if not stockfish_path_str:
         missing.append("STOCKFISH_PATH")
+    if not toby_path_str:
+        missing.append("CAISSAI_TOBY_PATH")
     if missing:
         parser.error(
             f"Variables d'environnement manquantes dans .env : {', '.join(missing)}"
@@ -202,59 +210,59 @@ def main() -> None:  # pragma: no cover
     # ── Initialisation des ressources lourdes ──────────────────────────────
     n_workers = args.workers or int((psutil.cpu_count(logical=True) or 2) / 2)
     openai_client = OpenAI(api_key=openai_api_key)
-    # save_root explicite : le défaut de maia2 est relatif au répertoire
-    # courant, ce qui reprovoquerait un téléchargement complet des poids
-    # si le programme est lancé depuis un autre dossier.
-    maia2_dir = resolve_maia2_dir()
-    logger.info("Poids Maia2 : %s", maia2_dir)
-    maia2_model = model.from_pretrained(
-        type="blitz", device="cpu", save_root=str(maia2_dir)
-    )
     comment = not args.no_comment
     moments_json = Path(args.moments_json) if args.moments_json else None
 
-    # ── Mode --pgn (ou CAISSAI_PGN) ──────────────────────────────────────────
-    if pgn_path is not None:
-        if not pgn_path.is_file():
-            parser.error(f"Fichier introuvable : {pgn_path}")
+    try:
+        launch_command(toby_path_str)
+    except FileNotFoundError as exc:
+        parser.error(str(exc))
+    rating_source = os.environ.get("CAISSAI_RATING_SOURCE", DEFAULT_RATING_SOURCE)
+    time_control = os.environ.get("CAISSAI_TIME_CONTROL", DEFAULT_TIME_CONTROL)
+    logger.info("Toby : %s (%s, %s)", toby_path_str, rating_source, time_control)
+    with TobyEngine.launch(toby_path_str, rating_source, time_control) as toby:
+        # ── Mode --pgn (ou CAISSAI_PGN) ──────────────────────────────────────────
+        if pgn_path is not None:
+            if not pgn_path.is_file():
+                parser.error(f"Fichier introuvable : {pgn_path}")
 
-        output_path = Path(args.output) if args.output else pgn_path
+            output_path = Path(args.output) if args.output else pgn_path
 
-        comment_games_from_file(
-            pgn_path=pgn_path,
-            output_path=output_path,
-            config_path=config_path,
-            engine_path=engine_path,
-            maia2_model=maia2_model,
-            n_workers=n_workers,
-            openai_client=openai_client,
-            comment=comment,
-            openai_model=openai_model,
-            indices=game_indices,
-            player=args.player,
-            moments_json=moments_json,
-            deep_comments=deep_comments,
-            batch=args.batch,
-        )
+            comment_games_from_file(
+                pgn_path=pgn_path,
+                output_path=output_path,
+                config_path=config_path,
+                engine_path=engine_path,
+                toby=toby,
+                n_workers=n_workers,
+                openai_client=openai_client,
+                comment=comment,
+                openai_model=openai_model,
+                indices=game_indices,
+                player=args.player,
+                moments_json=moments_json,
+                deep_comments=deep_comments,
+                batch=args.batch,
+            )
 
-    # ── Mode classique input/output ────────────────────────────────────────
-    else:
-        data_path = resolve_data_dir()
-        (data_path / "input").mkdir(parents=True, exist_ok=True)
-        (data_path / "output").mkdir(parents=True, exist_ok=True)
-        comment_game_from_input_dir(
-            data_path=data_path,
-            config_path=config_path,
-            engine_path=engine_path,
-            maia2_model=maia2_model,
-            n_workers=n_workers,
-            openai_client=openai_client,
-            comment=comment,
-            openai_model=openai_model,
-            moments_json=moments_json,
-            deep_comments=deep_comments,
-            batch=args.batch,
-        )
+        # ── Mode classique input/output ────────────────────────────────────────
+        else:
+            data_path = resolve_data_dir()
+            (data_path / "input").mkdir(parents=True, exist_ok=True)
+            (data_path / "output").mkdir(parents=True, exist_ok=True)
+            comment_game_from_input_dir(
+                data_path=data_path,
+                config_path=config_path,
+                engine_path=engine_path,
+                toby=toby,
+                n_workers=n_workers,
+                openai_client=openai_client,
+                comment=comment,
+                openai_model=openai_model,
+                moments_json=moments_json,
+                deep_comments=deep_comments,
+                batch=args.batch,
+            )
 
 
 if __name__ == "__main__":

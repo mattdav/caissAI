@@ -12,10 +12,10 @@ from unittest.mock import patch
 import chess.engine
 import chess.pgn
 import pytest
-from maia2.main import MAIA2Model
 from openai import OpenAI
 
 from caissAI.bin import annotator, game_analyzer, llm_comments
+from tests.conftest import make_fake_toby
 from tests.unit.test_moments import (
     _PGN_316,
     _fake_engine,
@@ -92,7 +92,7 @@ def _annotate(
             output_path=output,
             config_path=Path(game_analyzer.__file__).parent.parent / "config",
             engine_path=Path("stockfish"),
-            maia2_model=MAIA2Model(),
+            toby=make_fake_toby()[0],
             n_workers=1,
             openai_client=llm.client,
             openai_model="gpt-4.1",

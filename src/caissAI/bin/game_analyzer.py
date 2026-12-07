@@ -10,8 +10,6 @@ from beartype import beartype
 from chess import Board, Move
 from chess.engine import PovScore, SimpleEngine
 from chess.pgn import Game, GameNode
-from maia2 import inference
-from maia2.main import MAIA2Model
 from memoization import cached
 from openai import OpenAI
 
@@ -31,6 +29,7 @@ from .nags import (
     passes_p_err_thresholds,
     reply_es,
 )
+from .toby import TobyEngine
 from .utils import (
     classify_epd,
     clean_previous_variations,
@@ -39,15 +38,6 @@ from .utils import (
     get_es,
     get_nag_advantage,
 )
-
-# ---------------------------------------------------------------------------
-# Module-level constants (#13, #19)
-# ---------------------------------------------------------------------------
-
-# Maia2 uses an ELO range offset: ratings passed to inference are shifted
-# by this constant to account for the model's internal calibration.
-MAIA2_ELO_OFFSET: int = 200
-
 
 @beartype
 def classify_opening(game: Game, eco_path: Path) -> GameNode:
@@ -130,18 +120,19 @@ def extract_game_data(opening_node: GameNode) -> pd.DataFrame:
 
 
 @beartype
-def get_move_probs(df_game: pd.DataFrame, model: MAIA2Model) -> pd.DataFrame:
+def get_move_probs(df_game: pd.DataFrame, toby: TobyEngine) -> pd.DataFrame:
     """Get likeliest move of each node with its probability.
 
     Args:
         df_game (pd.DataFrame): The dataframe with the game infos.
-        model (MAIA2Model): The Maia2 model (https://www.maiachess.com/).
+        toby (TobyEngine): Toby (https://toby.tribychess.org), which gives the
+            probability of each move for the two players' ratings. A move
+            missing from its output has a probability of 0.
 
     Returns:
         pd.DataFrame: The dataframe with added infos, among them `move_probs`,
         the full distribution `{UCI move: probability}` of each position.
     """
-    prepared = inference.prepare()
     likeliest_move_list = []
     main_proba_list = []
     played_move_prob_list = []
@@ -149,17 +140,16 @@ def get_move_probs(df_game: pd.DataFrame, model: MAIA2Model) -> pd.DataFrame:
     for node, played_move, player_elo, opponent_elo in df_game[
         ["node", "played_move", "player_elo", "opponent_elo"]
     ].values:
-        move_probs, win_prob = inference.inference_each(
-            model,
-            prepared,
-            node.parent.board().fen(),
-            player_elo + MAIA2_ELO_OFFSET,
-            opponent_elo + MAIA2_ELO_OFFSET,
+        move_probs = toby.move_probs(
+            node.parent.board(),
+            int(player_elo),
+            int(opponent_elo),
+            node.game().headers.get("TimeControl"),
         )
-        likeliest_move_list.append(Move.from_uci(list(move_probs.keys())[0]))
-        main_proba_list.append(list(move_probs.values())[0])
-        played_move_prob_list.append(move_probs[str(played_move)])
-        move_probs_list.append(dict(move_probs))
+        likeliest_move_list.append(Move.from_uci(next(iter(move_probs))))
+        main_proba_list.append(next(iter(move_probs.values())))
+        played_move_prob_list.append(move_probs.get(played_move.uci(), 0.0))
+        move_probs_list.append(move_probs)
     df_game["likeliest_move"] = likeliest_move_list  # type: ignore[assignment]
     df_game["likeliest_move_proba"] = main_proba_list
     df_game["played_move_proba"] = played_move_prob_list
@@ -689,7 +679,7 @@ def process_candidate(
 
 @beartype
 def evaluate_candidates(
-    df: pd.DataFrame, engine_path: Path, maia2_model: MAIA2Model, workers: int
+    df: pd.DataFrame, engine_path: Path, toby: TobyEngine, workers: int
 ) -> pd.DataFrame:
     """Add the `trap` and `brilliance` columns, only evaluated for candidates.
 
@@ -700,14 +690,12 @@ def evaluate_candidates(
     Args:
         df (pd.DataFrame): The output of `_build_analysis_columns`.
         engine_path (Path): Path to the engine.
-        maia2_model (MAIA2Model): The Maia2 model, for the position after the
-            best move.
+        toby (TobyEngine): Toby, for the position after the best move.
         workers (int): Number of CPU workers to use in parallel.
 
     Returns:
         pd.DataFrame: The dataframe with the two columns added.
     """
-    prepared = inference.prepare()
     candidates: dict[Any, _Candidate] = {}
     for index, row in df.iterrows():
         if row["is_forced"]:
@@ -731,14 +719,11 @@ def evaluate_candidates(
             best_probs = (
                 {}
                 if board_best.is_game_over()
-                else dict(
-                    inference.inference_each(
-                        maia2_model,
-                        prepared,
-                        board_best.fen(),
-                        row["opponent_elo"] + MAIA2_ELO_OFFSET,
-                        row["player_elo"] + MAIA2_ELO_OFFSET,
-                    )[0]
+                else toby.move_probs(
+                    board_best,
+                    int(row["opponent_elo"]),
+                    int(row["player_elo"]),
+                    row["node"].game().headers.get("TimeControl"),
                 )
             )
         candidates[index] = _Candidate(
@@ -794,7 +779,7 @@ def process_game(
     game: Game,
     config_path: Path,
     engine_path: Path,
-    maia2_model: MAIA2Model,
+    toby: TobyEngine,
     n_workers: int,
     openai_client: OpenAI,
     comment: bool,
@@ -817,7 +802,7 @@ def process_game(
         game (Game): The game to comment.
         config_path (Path): Path to the config folder.
         engine_path (Path): Path to the engine.
-        maia2_model (MAIA2Model): The Maia2 model (https://www.maiachess.com/).
+        toby (TobyEngine): Toby (https://toby.tribychess.org).
         n_workers (int): Number of CPU workers to use.
         openai_client (OpenAI): The OpenAI API client to use.
         comment (bool): Whether to ask GPT for a comment of the game or not.
@@ -847,12 +832,12 @@ def process_game(
     cached = llm_comments.load_cache(cache_path)
     opening_node = classify_opening(game, config_path / "lichess_eco.parquet")
     df_game = extract_game_data(opening_node)
-    df_game = get_move_probs(df_game, maia2_model)
+    df_game = get_move_probs(df_game, toby)
     df_game = evaluate_game(df_game, engine_path=engine_path, workers=n_workers)
     # Build context columns and drop the first two rows that lack prior context
     df_game_to_comment = _build_analysis_columns(df_game)
     df_game_to_comment = evaluate_candidates(
-        df_game_to_comment, engine_path, maia2_model, n_workers
+        df_game_to_comment, engine_path, toby, n_workers
     )
     # Use named kwargs to make the column→parameter mapping explicit (#9)
     df_game_to_comment["nag_dict"] = df_game_to_comment.apply(

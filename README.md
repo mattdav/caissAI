@@ -21,7 +21,7 @@ CaïssAI prend un fichier PGN en entrée et produit une version annotée qui :
 
 1. **Identifie l'ouverture** — code ECO et nom depuis la base Lichess (~3 500 ouvertures)
 2. **Évalue chaque coup** — Stockfish adapte sa profondeur à la complexité de la position
-3. **Mesure la probabilité humaine** — Maia2 estime la probabilité qu'un joueur de même niveau joue chaque coup
+3. **Mesure la probabilité humaine** — Toby 2.0 (moteur UCI) estime la probabilité qu'un joueur de même niveau joue chaque coup
 4. **Attribue des NAGs** — `!!` brillant · `!` bon · `?!` douteux · `?` erreur · `??` gaffe · `!?` intéressant
 5. **Commente les coups annotés** — texte en français avec espérances de gain et alternatives
 6. **Résume la partie** *(optionnel)* — synthèse en 3 phrases générée par GPT
@@ -57,6 +57,9 @@ cp .env.example .env
 | --- | --- | --- |
 | `OPENAI_API_KEY` | Oui | Clé API OpenAI |
 | `STOCKFISH_PATH` | Oui | Chemin absolu vers l'exécutable Stockfish |
+| `CAISSAI_TOBY_PATH` | Oui | Chemin de l'exécutable de Toby 2.0 (moteur UCI, lancé en processus séparé) |
+| `CAISSAI_RATING_SOURCE` | Non | `Rating Source` de Toby (défaut : `FIDE`) |
+| `CAISSAI_TIME_CONTROL` | Non | Cadence de Toby : `Classical`, `Rapid` ou `Blitz` (défaut : `Classical`). L'en-tête PGN `TimeControl` la remplace quand il est lisible |
 | `CAISSAI_OPENAI_MODEL` | Non | Modèle GPT pour le résumé (défaut : `gpt-4.1`) |
 | `OPENAI_MODEL` | Non *(dépréciée)* | Ancien nom de `CAISSAI_OPENAI_MODEL`, encore lu en repli avec un avertissement dans les logs |
 | `CAISSAI_PGN` | Non | Fichier PGN par défaut, équivaut à `--pgn` |
@@ -64,7 +67,6 @@ cp .env.example .env
 | `CAISSAI_LOG_DIR` | Non | Dossier des journaux applicatifs. Défaut : `%LOCALAPPDATA%/caissAI/log` |
 | `CAISSAI_DEEP_COMMENTS` | Non | Nombre de moments clés commentés par le LLM (défaut : 4 ; 0 = résumé seul, comportement historique). Équivaut à `--deep-comments` |
 | `CAISSAI_BATCH_POLL_SECONDS` | Non | Délai entre deux interrogations de l'API Batch avec `--batch` (défaut : 60) |
-| `CAISSAI_MAIA2_DIR` | Non | Dossier des poids Maia2 (`blitz_model.pt`, ~200 Mo). Défaut : `./maia2_models`, relatif au répertoire de lancement |
 
 > `.env` est ignoré par git — ne jamais y committer une vraie clé.
 
@@ -157,7 +159,7 @@ PGN brut
   │
   ▼  classify_opening()       → ECO + nom dans les headers, commentaire du dernier coup théorique
   ▼  extract_game_data()      → DataFrame : nœud, coup, ELO, coup forcé, coup zéro
-  ▼  get_move_probs()         → Maia2 : probabilité de chaque coup pour ce niveau ELO
+  ▼  get_move_probs()         → Toby : probabilité de chaque coup pour ce niveau ELO
   ▼  evaluate_game()          → Stockfish en parallèle (ThreadPoolExecutor)
        └─ get_position_depth() → 2 analyses rapides pour mesurer la complexité
        └─ get_eval()           → analyse finale à la profondeur calculée
@@ -198,7 +200,7 @@ Plus l'ELO est élevé, plus la courbe est abrupte.
 Pour chaque partie, caissAI retient au plus 6 moments (`MOMENTS_K` dans
 `bin/moments.py`), un par fenêtre de 3 coups du même joueur (fenêtre désactivée en ouverture,
 coups 1 à 15), selon cinq signaux : annotation (`?!` `?` `??` déjà présents dans le PGN source, toujours candidats), erreur (`?!` `?` `??` calculés), choix de reprise entre un pion et une pièce,
-coup naturel (le coup le plus probable selon Maia2 perd au moins 0,10 d'espérance
+coup naturel (le coup le plus probable selon Toby perd au moins 0,10 d'espérance
 de gain), tournant (plus forte variation de la partie). Les erreurs tactiques
 (écart de matériel sur les 6 premiers demi-coups de la variante de Stockfish ; un échange n'est pas une tactique) et les positions pliées
 (espérance de gain du meilleur coup ≥ 0,80 ou ≤ 0,20) sont écartées ; les erreurs
@@ -244,10 +246,12 @@ package installé, sous `%LOCALAPPDATA%/caissAI/` par défaut (voir
 `CAISSAI_DATA_DIR`/`CAISSAI_LOG_DIR` ci-dessus) : une réinstallation ne les
 efface jamais.
 
-Les poids Maia2 sont téléchargés par la bibliothèque `maia2` elle-même dans
-`./maia2_models`, chemin **relatif au répertoire de lancement**. Fixer
-`CAISSAI_MAIA2_DIR` à un chemin absolu évite un retéléchargement lorsque
-caissAI est lancé depuis un autre dossier.
+Toby 2.0 (https://toby.tribychess.org) est installé à part et lancé en
+processus séparé (AGPL v3, aucun de ses codes n'est embarqué) :
+`CAISSAI_TOBY_PATH` désigne son exécutable. Il prédit les coups pour le
+classement de chaque camp, la source de classement (`CAISSAI_RATING_SOURCE`,
+défaut `FIDE`) et la cadence (`CAISSAI_TIME_CONTROL`, défaut `Classical` ;
+l'en-tête PGN `TimeControl` la remplace quand il est lisible).
 
 ---
 
@@ -255,7 +259,7 @@ caissAI est lancé depuis un autre dossier.
 
 [chess_coach](https://github.com/mattdav/chess_coach) consomme les PGN
 **déjà annotés par CaïssAI** (NAGs, variations) pour générer un plan
-d'entraînement — il ne relance ni Maia2 ni Stockfish.
+d'entraînement — il ne relance ni Toby ni Stockfish.
 
 - Flux typique : `caissAI --pgn parties.pgn` (annotation) puis
   `chess_coach --pgn parties.pgn` (coaching) sur le même fichier.

@@ -11,7 +11,6 @@ import chess.engine
 import chess.pgn
 import pandas as pd
 from chess.engine import Cp, PovScore
-from maia2.main import MAIA2Model
 from openai import OpenAI
 
 from caissAI.bin import annotator, game_analyzer, moments
@@ -24,6 +23,7 @@ from caissAI.bin.moments import (
     select_moments,
 )
 from caissAI.bin.position_facts import space
+from tests.conftest import make_fake_toby
 
 _PGN_316 = """[Event "Test"]
 [White "Blanc"]
@@ -116,7 +116,7 @@ def _run(
             output_path=output,
             config_path=Path(game_analyzer.__file__).parent.parent / "config",
             engine_path=Path("stockfish"),
-            maia2_model=MAIA2Model(),
+            toby=make_fake_toby()[0],
             n_workers=1,
             openai_client=OpenAI(api_key="test"),
             comment=False,

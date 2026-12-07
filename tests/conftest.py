@@ -1,16 +1,23 @@
 """File to define fixtures to be used by the tests."""
 
-import sys
-from types import ModuleType
-from unittest.mock import MagicMock
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
 
+import chess
+import chess.engine
 import pytest
+
+from caissAI.bin.toby import TobyEngine
 
 _PATH_ENV_VARS = (
     "CAISSAI_PGN",
     "CAISSAI_DATA_DIR",
     "CAISSAI_LOG_DIR",
     "CAISSAI_OPENAI_MODEL",
+    "CAISSAI_TOBY_PATH",
+    "CAISSAI_RATING_SOURCE",
+    "CAISSAI_TIME_CONTROL",
     "OPENAI_MODEL",
     "LOCALAPPDATA",
 )
@@ -29,37 +36,95 @@ def clean_path_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Stub out maia2 and its heavy ML dependencies (torch, einops, yaml, …)
-# so that game_analyzer.py can be imported during tests without the full
-# ML stack being installed.
+# Moteur UCI simulé : Toby n'a pas besoin d'être installé pour les tests.
 # ---------------------------------------------------------------------------
 
 
-def _make_stub(name: str) -> ModuleType:
-    mod = ModuleType(name)
-    mod.__spec__ = None
-    return mod
+def toby_lines(distribution: dict[str, float]) -> list[str]:
+    """Lignes ``info string`` d'une position, au format de Toby 2.0.
+
+    Un bloc provisoire (probabilités moitié moindres sur le premier coup) puis
+    le bloc final, chacun terminé par la ligne ``node``.
+
+    Args:
+        distribution: ``{coup UCI: probabilité}`` du bloc final.
+
+    Returns:
+        Les lignes, dans l'ordre d'émission.
+    """
+
+    def block(probs: dict[str, float]) -> list[str]:
+        ranked = sorted(probs.items(), key=lambda item: item[1])
+        lines = [
+            f"{uci}  ({len(ranked) - i:<4}) N: {round(p * 100000):>7} (+ 0) "
+            f"(P: {p * 100:5.2f}%) (WL:  0.15130) (D: 0.182)"
+            for i, (uci, p) in enumerate(ranked)
+        ]
+        return [*lines, "node  (  1) N:  100000 (+ 0) (P:  0.00%) (WL:  0.18517)"]
+
+    provisional = {uci: p / 2 for uci, p in distribution.items()}
+    return [*block(provisional), "Toby (provisional): ...", *block(distribution)]
 
 
-_maia2 = _make_stub("maia2")
-_maia2_inference = _make_stub("maia2.inference")
-_maia2_main = _make_stub("maia2.main")
+class FakeTobyUci(chess.engine.SimpleEngine):
+    """Moteur UCI simulé qui rejoue la sortie de Toby.
 
-# Attributes accessed at import time or in function bodies
-_maia2_inference.prepare = MagicMock()  # type: ignore[attr-defined]
-_maia2_inference.inference_each = MagicMock()  # type: ignore[attr-defined]
+    Sous-classe de ``SimpleEngine`` (beartype l'exige) sans en appeler le
+    constructeur : aucun processus n'est lancé.
+
+    Attributes:
+        set_options: Dernières valeurs passées à ``configure``.
+        calls: ``(fen, options)`` de chaque position analysée.
+    """
+
+    def __init__(
+        self,
+        distribution: dict[str, float] | None = None,
+        lines: list[str] | None = None,
+    ) -> None:
+        self._distribution = distribution
+        self._lines = lines
+        self.set_options: dict[str, Any] = {}
+        self.calls: list[tuple[str, dict[str, Any]]] = []
+
+    def configure(self, options: dict[str, Any]) -> None:
+        """Mémorise les options, comme le moteur."""
+        self.set_options.update(options)
+
+    @contextmanager
+    def analysis(
+        self, board: chess.Board, limit: Any, multipv: int | None = None
+    ) -> Iterator[list[dict[str, Any]]]:
+        """Rend les ``info string`` : ``lines``, sinon la distribution donnée.
+
+        Sans distribution, tous les coups légaux sont équiprobables.
+        """
+        self.calls.append((board.fen(), dict(self.set_options)))
+        distribution = self._distribution
+        if distribution is None:
+            moves = [move.uci() for move in board.legal_moves]
+            distribution = {uci: 1 / len(moves) for uci in moves}
+        lines = self._lines if self._lines is not None else toby_lines(distribution)
+        yield [{"string": line} for line in lines]
+
+    def quit(self) -> None:
+        """Ferme le moteur simulé."""
 
 
-class _FakeMAIA2Model:
-    """Minimal stand-in for maia2.main.MAIA2Model."""
+def make_fake_toby(
+    distribution: dict[str, float] | None = None,
+    lines: list[str] | None = None,
+    **kwargs: str,
+) -> tuple[TobyEngine, FakeTobyUci]:
+    """Toby au-dessus d'un moteur UCI simulé.
 
+    Args:
+        distribution: Distribution finale rendue pour toute position.
+        lines: Lignes brutes à rejouer, à la place de ``distribution``.
+        **kwargs: ``rating_source`` et ``time_control`` de ``TobyEngine``.
 
-_maia2_main.MAIA2Model = _FakeMAIA2Model  # type: ignore[attr-defined]
-_maia2.inference = _maia2_inference  # type: ignore[attr-defined]
-
-for _name, _mod in [
-    ("maia2", _maia2),
-    ("maia2.inference", _maia2_inference),
-    ("maia2.main", _maia2_main),
-]:
-    sys.modules.setdefault(_name, _mod)
+    Returns:
+        Le ``TobyEngine`` et le moteur simulé, pour inspecter ses appels.
+    """
+    fake = FakeTobyUci(distribution, lines)
+    return TobyEngine(fake, **kwargs), fake
