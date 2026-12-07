@@ -222,6 +222,42 @@ partie, clé : PGN, K, camp analysé, version du prompt) : relancer ne rappelle 
 `--no-comment` supprime tout appel, `--deep-comments 0` rétablit le résumé seul.
 Une réponse inexploitable donne l'annotation chiffrée sans résumé, sans cache.
 
+Le PGN produit part de la partie du joueur : ses commentaires, NAGs et variantes
+sont conservés, caissAI y ajoute les siens (son commentaire suit celui du joueur,
+séparé par ` — ` ; son NAG et sa variante ne sont posés que si le joueur n'a pas
+annoté le coup ou n'a pas écrit de variante qui commence par le même coup). Une
+partie dont l'en-tête `Annotator` vaut `CaïssAI` est ignorée avec un avertissement.
+
+### Poser ses questions
+
+Une question écrite par le joueur dit ce qu'il croyait et où sa compréhension
+décroche : caissAI y répond toujours. Dans ChessBase, écrire en commentaire du coup,
+après la balise `Q:`, la question ; la balise doit ouvrir le commentaire (espaces en
+tête ignorés) et porter sur un coup de la ligne principale. Exemple, partie 315 :
+
+```text
+7.h3 {Q: j'ai joué 7.h3 pour éviter 7.c3 Fg4, pourquoi Fg4 n'était-il pas une vraie
+menace ici ?} (7.c3 Fg4)
+```
+
+La variante `7.c3 Fg4` est la ligne que le joueur veut voir discutée : caissAI
+l'analyse (Stockfish MultiPV 3 sur sa position finale) et le LLM peut la citer et la
+juger. Au plus 3 lignes par question (variantes du coup, ou de la réponse adverse) ;
+les suivantes sont ignorées avec un avertissement. La réponse dit d'abord ce que
+demandait la position, puis répond aux hypothèses du joueur et dit quand elles sont
+fausses ; elle est ajoutée après la question dans le commentaire du coup, séparée
+par ` — ` (150 à 300 mots). Une réponse rejetée par la vérification est
+redemandée une fois ; sinon le coup garde la question suivie de « Réponse rejetée
+par la vérification ».
+
+Un coup questionné est toujours commenté, même tactique ou dans une partie pliée, quel
+que soit le camp (même avec `--player`). Les questions ne comptent pas dans K : avec
+au moins K questions, seules elles sont commentées ; sinon la sélection automatique
+complète jusqu'à K moments. Avec `--deep-comments 0`, seules les questions sont
+commentées. Avec `--no-comment`, aucun appel : les questions restent dans le PGN, sans
+réponse. Une balise `Q:` dans une variante est ignorée (avertissement). Modifier une
+question invalide le cache de la partie.
+
 ---
 
 ## Architecture
@@ -231,6 +267,7 @@ src/caissAI/
 ├── __main__.py              # CLI argparse — modes input/output et --pgn
 ├── bin/
 │   ├── game_analyzer.py     # Pipeline complet (process_game et sous-fonctions)
+│   ├── questions.py         # Questions du joueur (balise Q:) et lignes à discuter
 │   ├── moments.py           # Sélection des moments clés et dossiers de faits
 │   ├── paths.py             # Résolution CAISSAI_DATA_DIR / CAISSAI_LOG_DIR / CAISSAI_PGN
 │   ├── position_facts.py    # Faits de position purs (pions, cases, pièces)
