@@ -20,7 +20,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="caissAI.config package" href="caissAI.config.html" />
-    <link rel="prev" title="caissAI.bin.position_facts module" href="caissAI.bin.position_facts.html" /> 
+    <link rel="prev" title="caissAI.bin.questions module" href="caissAI.bin.questions.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -146,6 +146,23 @@ cleaned game.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.utils.copy_game">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.utils.</span></span><span class="sig-name descname"><span class="pre">copy_game</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/utils.html#copy_game"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.utils.copy_game" title="Link to this definition"></a></dt>
+<dd><p>Copie indépendante d’une partie, commentaires et variantes compris.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – La partie à copier.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Une partie identique, sans nœud partagé avec <cite>game</cite>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.utils.get_advantage">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.utils.</span></span><span class="sig-name descname"><span class="pre">get_advantage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">score</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/utils.html#get_advantage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.utils.get_advantage" title="Link to this definition"></a></dt>
 <dd><p>Return the degree of advantage according to the score
@@ -264,6 +281,31 @@ résolus hors du package via caissAI.bin.paths.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.utils.merge_annotations">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.utils.</span></span><span class="sig-name descname"><span class="pre">merge_annotations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">source</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">annotated</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/utils.html#merge_annotations"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.utils.merge_annotations" title="Link to this definition"></a></dt>
+<dd><p>Ajoute les annotations de caissAI à la partie du joueur, qui est conservée.</p>
+<p>Un commentaire du joueur est suivi de celui de caissAI (séparateur « — »). Un NAG du
+joueur est conservé : celui de caissAI ne se pose que sur un coup non annoté.
+Une variante de caissAI n’est ajoutée que si aucune variante existante ne
+commence par le même coup.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – La partie du joueur, modifiée en place.</p></li>
+<li><p><strong>annotated</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – La partie annotée par caissAI à partir de la ligne principale
+nettoyée de <cite>source</cite>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><cite>source</cite>, avec les en-têtes calculés (ECO, Opening…) et les annotations.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -415,7 +457,7 @@ dans une même liste.</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="caissAI.bin.position_facts.html" class="btn btn-neutral float-left" title="caissAI.bin.position_facts module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="caissAI.bin.questions.html" class="btn btn-neutral float-left" title="caissAI.bin.questions module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="caissAI.config.html" class="btn btn-neutral float-right" title="caissAI.config package" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

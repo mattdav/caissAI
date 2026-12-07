@@ -210,6 +210,81 @@
 
 
 
+<div class="viewcode-block" id="copy_game">
+<a class="viewcode-back" href="../../../api/caissAI.bin.utils.html#caissAI.bin.annotator.copy_game">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">copy_game</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Game</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Copie indépendante d&#39;une partie, commentaires et variantes compris.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game: La partie à copier.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Une partie identique, sans nœud partagé avec `game`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">copied</span> <span class="o">=</span> <span class="n">read_game</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">game</span><span class="p">)))</span>
+    <span class="k">assert</span> <span class="n">copied</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">copied</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_join_comments</span><span class="p">(</span><span class="n">player</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">caissai</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Commentaire du joueur suivi de celui de caissAI, séparés par ` — `.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">player</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">caissai</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">player</span> <span class="k">if</span> <span class="n">player</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="n">caissai</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">player</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2"> — </span><span class="si">{</span><span class="n">caissai</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_graft</span><span class="p">(</span><span class="n">parent</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Ajoute à `parent` la ligne principale de la variante qui commence à `line`.&quot;&quot;&quot;</span>
+    <span class="n">node</span> <span class="o">=</span> <span class="n">parent</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="o">*</span><span class="n">line</span><span class="o">.</span><span class="n">mainline</span><span class="p">()):</span>
+        <span class="k">assert</span> <span class="n">step</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">add_variation</span><span class="p">(</span>
+            <span class="n">step</span><span class="o">.</span><span class="n">move</span><span class="p">,</span>
+            <span class="n">comment</span><span class="o">=</span><span class="n">step</span><span class="o">.</span><span class="n">comment</span><span class="p">,</span>
+            <span class="n">starting_comment</span><span class="o">=</span><span class="n">step</span><span class="o">.</span><span class="n">starting_comment</span><span class="p">,</span>
+            <span class="n">nags</span><span class="o">=</span><span class="n">step</span><span class="o">.</span><span class="n">nags</span><span class="p">,</span>
+        <span class="p">)</span>
+
+
+<div class="viewcode-block" id="merge_annotations">
+<a class="viewcode-back" href="../../../api/caissAI.bin.utils.html#caissAI.bin.annotator.merge_annotations">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">merge_annotations</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span> <span class="n">annotated</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Game</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Ajoute les annotations de caissAI à la partie du joueur, qui est conservée.</span>
+
+<span class="sd">    Un commentaire du joueur est suivi de celui de caissAI (séparateur « — »). Un NAG du</span>
+<span class="sd">    joueur est conservé : celui de caissAI ne se pose que sur un coup non annoté.</span>
+<span class="sd">    Une variante de caissAI n&#39;est ajoutée que si aucune variante existante ne</span>
+<span class="sd">    commence par le même coup.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        source: La partie du joueur, modifiée en place.</span>
+<span class="sd">        annotated: La partie annotée par caissAI à partir de la ligne principale</span>
+<span class="sd">            nettoyée de `source`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        `source`, avec les en-têtes calculés (ECO, Opening…) et les annotations.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">annotated</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">source</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+    <span class="k">for</span> <span class="n">mine</span><span class="p">,</span> <span class="n">theirs</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">source</span><span class="o">.</span><span class="n">mainline</span><span class="p">(),</span> <span class="n">annotated</span><span class="o">.</span><span class="n">mainline</span><span class="p">(),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">mine</span><span class="o">.</span><span class="n">move</span> <span class="o">!=</span> <span class="n">theirs</span><span class="o">.</span><span class="n">move</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="n">mine</span><span class="o">.</span><span class="n">comment</span> <span class="o">=</span> <span class="n">_join_comments</span><span class="p">(</span><span class="n">mine</span><span class="o">.</span><span class="n">comment</span><span class="p">,</span> <span class="n">theirs</span><span class="o">.</span><span class="n">comment</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">mine</span><span class="o">.</span><span class="n">nags</span><span class="p">:</span>
+            <span class="n">mine</span><span class="o">.</span><span class="n">nags</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">theirs</span><span class="o">.</span><span class="n">nags</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="n">mine</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">theirs</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">sibling</span><span class="o">.</span><span class="n">move</span> <span class="k">for</span> <span class="n">sibling</span> <span class="ow">in</span> <span class="n">mine</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">variations</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">variation</span> <span class="ow">in</span> <span class="n">theirs</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">variations</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+            <span class="k">if</span> <span class="n">variation</span><span class="o">.</span><span class="n">move</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">known</span><span class="p">:</span>
+                <span class="n">_graft</span><span class="p">(</span><span class="n">mine</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span> <span class="n">variation</span><span class="p">)</span>
+                <span class="n">known</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">variation</span><span class="o">.</span><span class="n">move</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">source</span></div>
+
+
+
 <div class="viewcode-block" id="clean_previous_variations">
 <a class="viewcode-back" href="../../../api/caissAI.bin.utils.html#caissAI.bin.annotator.clean_previous_variations">[docs]</a>
 <span class="nd">@beartype</span>

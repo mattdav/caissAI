@@ -118,7 +118,7 @@ ou d’erreur.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.moments.build_moments">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.moments.</span></span><span class="sig-name descname"><span class="pre">build_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">annotated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/moments.html#build_moments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.moments.build_moments" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.moments.</span></span><span class="sig-name descname"><span class="pre">build_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">color</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">k</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">annotated</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">questions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/moments.html#build_moments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.moments.build_moments" title="Link to this definition"></a></dt>
 <dd><p>Sélectionne les moments clés et construit leurs dossiers de faits.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -126,8 +126,13 @@ ou d’erreur.</p>
 <li><p><strong>df</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">DataFrame</span></code></span>) – DataFrame de <cite>process_game</cite> après <cite>get_nags</cite>.</p></li>
 <li><p><strong>engine_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Chemin de l’exécutable Stockfish.</p></li>
 <li><p><strong>color</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Camp du joueur analysé (<cite>True</cite> = blancs), <cite>None</cite> pour les deux.</p></li>
-<li><p><strong>k</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Nombre maximal de moments (<cite>0</cite> : aucun, Stockfish n’est pas lancé).</p></li>
+<li><p><strong>k</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Nombre maximal de moments hors questions (<cite>0</cite> : aucun, Stockfish n’est
+pas lancé sans question).</p></li>
 <li><p><strong>annotated</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>] | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Demi-coups annotés dans le PGN source (voir <cite>annotated_plies</cite>).</p></li>
+<li><p><strong>questions</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<a class="reference internal" href="caissAI.bin.questions.html#caissAI.bin.questions.Question" title="caissAI.bin.questions.Question"><code class="xref py py-class docutils literal notranslate"><span class="pre">Question</span></code></a>] | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Questions du joueur (voir <cite>questions.read_questions</cite>). Un coup
+questionné est toujours un moment, sans tenir compte de <cite>color</cite> ; les
+questions ne comptent pas dans <cite>k</cite>, mais le complètent : la sélection
+automatique ajoute des moments jusqu’à <cite>k</cite> au total.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -135,8 +140,9 @@ ou d’erreur.</p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Un dossier de faits par moment retenu, dans l’ordre de la partie.
-Stockfish analyse au plus <cite>CANDIDATES_FACTOR</cite> × <cite>k</cite> positions ; le bonus
-de structure est ajouté après analyse, puis les <cite>k</cite> meilleures sont gardées.</p>
+Stockfish analyse au plus <cite>CANDIDATES_FACTOR</cite> × (moments à ajouter)
+positions ; le bonus de structure est ajouté après analyse, puis les
+meilleures sont gardées.</p>
 </dd>
 </dl>
 </dd></dl>

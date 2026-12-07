@@ -1,0 +1,232 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.bin.questions &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">caissAI</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">caissAI.bin.questions</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for caissAI.bin.questions</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Questions du joueur, écrites en commentaire de son PGN après la balise `Q:`.</span>
+
+<span class="sd">Une question porte sur un coup de la ligne principale ; les variantes attachées à</span>
+<span class="sd">ce coup sont les lignes que le joueur veut voir discutées (SPEC-003 § Questions du</span>
+<span class="sd">joueur).</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">Move</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess.pgn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Game</span><span class="p">,</span> <span class="n">GameNode</span>
+
+<span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># Balise qui ouvre une question dans le commentaire d&#39;un coup.</span>
+<span class="n">QUESTION_TAG</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;Q:&quot;</span>
+<span class="c1"># Nombre maximal de lignes du joueur analysées par question.</span>
+<span class="n">PLAYER_LINES_MAX</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>
+
+
+<div class="viewcode-block" id="PlayerLine">
+<a class="viewcode-back" href="../../../api/caissAI.bin.questions.html#caissAI.bin.questions.PlayerLine">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PlayerLine</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Ligne principale d&#39;une variante du joueur.&quot;&quot;&quot;</span>
+
+    <span class="c1">#: Demi-coup du premier coup de la ligne.</span>
+    <span class="n">ply</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="c1">#: Coups de la ligne.</span>
+    <span class="n">moves</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Move</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="Question">
+<a class="viewcode-back" href="../../../api/caissAI.bin.questions.html#caissAI.bin.questions.Question">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Question</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Question du joueur sur un coup de la ligne principale.&quot;&quot;&quot;</span>
+
+    <span class="c1">#: Demi-coup questionné (1 = premier coup blanc).</span>
+    <span class="n">ply</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="c1">#: Texte de la question, balise exclue.</span>
+    <span class="n">texte</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1">#: Lignes du joueur à discuter, dans l&#39;ordre du PGN.</span>
+    <span class="n">lignes</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">PlayerLine</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_question_text</span><span class="p">(</span><span class="n">comment</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Texte de la question si `comment` commence par `Q:` (espaces en tête ignorés).&quot;&quot;&quot;</span>
+    <span class="n">stripped</span> <span class="o">=</span> <span class="n">comment</span><span class="o">.</span><span class="n">lstrip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">stripped</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">QUESTION_TAG</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">stripped</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">QUESTION_TAG</span><span class="p">)</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_label</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coup numéroté d&#39;un nœud : `7.h3` ou `7...Bg4`.&quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">mark</span> <span class="o">=</span> <span class="s2">&quot;.&quot;</span> <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">%</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">&quot;...&quot;</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">number</span><span class="si">}{</span><span class="n">mark</span><span class="si">}{</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">san</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">move</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_main_line</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PlayerLine</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Ligne principale de la variante qui commence à `node`.&quot;&quot;&quot;</span>
+    <span class="n">moves</span> <span class="o">=</span> <span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">move</span><span class="p">]</span> <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">moves</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">n</span><span class="o">.</span><span class="n">move</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">node</span><span class="o">.</span><span class="n">mainline</span><span class="p">()</span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">PlayerLine</span><span class="p">(</span><span class="n">ply</span><span class="o">=</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">(),</span> <span class="n">moves</span><span class="o">=</span><span class="n">moves</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_player_lines</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">PlayerLine</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Variantes attachées au coup `node` : alternatives au coup, puis à la réponse.&quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">starts</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">variations</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="o">*</span><span class="n">node</span><span class="o">.</span><span class="n">variations</span><span class="p">[</span><span class="mi">1</span><span class="p">:]]</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">_main_line</span><span class="p">(</span><span class="n">start</span><span class="p">)</span> <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="n">starts</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">PLAYER_LINES_MAX</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">&quot;Question sur </span><span class="si">%s</span><span class="s2"> : </span><span class="si">%d</span><span class="s2"> lignes, seules les </span><span class="si">%d</span><span class="s2"> premières sont analysées&quot;</span><span class="p">,</span>
+            <span class="n">_label</span><span class="p">(</span><span class="n">node</span><span class="p">),</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">),</span>
+            <span class="n">PLAYER_LINES_MAX</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span><span class="p">[:</span><span class="n">PLAYER_LINES_MAX</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="read_questions">
+<a class="viewcode-back" href="../../../api/caissAI.bin.questions.html#caissAI.bin.questions.read_questions">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_questions</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Relève les questions de la partie du joueur.</span>
+
+<span class="sd">    À appeler avant `clean_game`, qui efface les commentaires et les variantes.</span>
+<span class="sd">    Une balise `Q:` hors de la ligne principale est ignorée avec un avertissement.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game: La partie telle que lue dans le PGN source.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Une question par coup de la ligne principale dont le commentaire commence</span>
+<span class="sd">        par `Q:`, dans l&#39;ordre de la partie.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import io</span>
+<span class="sd">        &gt;&gt;&gt; from chess.pgn import read_game</span>
+<span class="sd">        &gt;&gt;&gt; pgn = &quot;1. e4 {Q: pourquoi ?} (1. d4 {Q: ignorée}) e5 *&quot;</span>
+<span class="sd">        &gt;&gt;&gt; g = read_game(io.StringIO(pgn))</span>
+<span class="sd">        &gt;&gt;&gt; [(q.ply, q.texte) for q in read_questions(g)]</span>
+<span class="sd">        [(1, &#39;pourquoi ?&#39;)]</span>
+<span class="sd">        &gt;&gt;&gt; [line.moves[0].uci() for line in read_questions(g)[0].lignes]</span>
+<span class="sd">        [&#39;d2d4&#39;]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">mainline</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">game</span><span class="o">.</span><span class="n">mainline</span><span class="p">()}</span>
+    <span class="n">stack</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">GameNode</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">game</span><span class="o">.</span><span class="n">variations</span><span class="p">)</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+        <span class="n">stack</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">variations</span><span class="p">)</span>
+        <span class="n">texte</span> <span class="o">=</span> <span class="n">_question_text</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">comment</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">texte</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">id</span><span class="p">(</span><span class="n">node</span><span class="p">)</span> <span class="ow">in</span> <span class="n">mainline</span><span class="p">:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Question</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">(),</span> <span class="n">texte</span><span class="p">,</span> <span class="n">_player_lines</span><span class="p">(</span><span class="n">node</span><span class="p">)))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">&quot;Balise Q: ignorée hors de la ligne principale : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">_label</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">question</span><span class="p">:</span> <span class="n">question</span><span class="o">.</span><span class="n">ply</span><span class="p">)</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

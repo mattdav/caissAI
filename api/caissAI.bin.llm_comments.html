@@ -92,12 +92,12 @@
 calcule rien. Sa réponse est vérifiée localement avant d’être posée dans le PGN.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">PendingGame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">custom_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#PendingGame"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">PendingGame</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">custom_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#PendingGame"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Requête Batch d’une partie, en attente de sa réponse.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">custom_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.__init__" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">custom_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">body</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.__init__" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -113,6 +113,11 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame.config_path">
+<span class="sig-name descname"><span class="pre">config_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">None</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.config_path" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame.custom_id">
 <span class="sig-name descname"><span class="pre">custom_id</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.custom_id" title="Link to this definition"></a></dt>
 <dd><p>Identifiant de la requête dans le lot.</p>
@@ -122,6 +127,12 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame.dossiers">
 <span class="sig-name descname"><span class="pre">dossiers</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.dossiers" title="Link to this definition"></a></dt>
 <dd><p>Dossiers de faits des moments, pour la vérification.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="caissAI.bin.llm_comments.PendingGame.model">
+<span class="sig-name descname"><span class="pre">model</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">str</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#caissAI.bin.llm_comments.PendingGame.model" title="Link to this definition"></a></dt>
+<dd><p>Modèle et dossier <cite>config/</cite>, pour relancer une question rejetée.</p>
 </dd></dl>
 
 </dd></dl>
@@ -165,7 +176,7 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.build_request">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">build_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#build_request"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.build_request" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">build_request</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">model</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">defect</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#build_request"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.build_request" title="Link to this definition"></a></dt>
 <dd><p>Construit le corps de la requête : préfixe stable, puis la partie.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -173,7 +184,9 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 <li><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie nettoyée (sans commentaires).</p></li>
 <li><p><strong>dossiers</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span>) – Dossiers de faits des moments (peut être vide : résumé seul).</p></li>
 <li><p><strong>model</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Modèle OpenAI.</p></li>
-<li><p><strong>config_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Dossier <cite>config/</cite> (exemple de référence).</p></li>
+<li><p><strong>config_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Dossier <cite>config/</cite> (exemples de référence).</p></li>
+<li><p><strong>defect</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Défaut relevé par la vérification sur un commentaire précédent
+(nouvel essai d’un moment questionné), ou None.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
@@ -208,6 +221,32 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.llm_comments.complete_result">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">complete_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">client</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">llm</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#complete_result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.complete_result" title="Link to this definition"></a></dt>
+<dd><p>Vérifie la réponse, relance une fois chaque question rejetée, met en cache.</p>
+<p>Un moment questionné rejeté ou absent est redemandé seul, avec son défaut.
+S’il échoue encore, il est listé dans <cite>questions_rejetees</cite>. Un résultat où
+un moment manque n’est jamais mis en cache : il serait resservi tel quel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>client</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenAI</span></code></span>) – Client OpenAI.</p></li>
+<li><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie annotée (entrée du nouvel essai).</p></li>
+<li><p><strong>text</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Texte JSON de la réponse.</p></li>
+<li><p><strong>dossiers</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span>) – Dossiers de faits envoyés au LLM.</p></li>
+<li><p><strong>llm</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code>]</span>) – Modèle, dossier <cite>config/</cite> et fichier de cache (ou None).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>] | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Le résultat, ou None si la réponse est inexploitable.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.extract_output_text">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">extract_output_text</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">body</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#extract_output_text"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.extract_output_text" title="Link to this definition"></a></dt>
 <dd><p>Texte de sortie d’un corps de réponse de l’API Responses (mode Batch).</p>
@@ -226,11 +265,13 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.finish_pending">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">finish_pending</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pending</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#finish_pending"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.finish_pending" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">finish_pending</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">client</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pending</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#finish_pending"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.finish_pending" title="Link to this definition"></a></dt>
 <dd><p>Applique la réponse d’un lot à sa partie et la met en cache.</p>
+<p>Une question rejetée est relancée par un appel direct (hors lot).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
+<li><p><strong>client</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">OpenAI</span></code></span>) – Client OpenAI (nouvel essai des questions rejetées).</p></li>
 <li><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie annotée, modifiée en place.</p></li>
 <li><p><strong>pending</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.llm_comments.PendingGame" title="caissAI.bin.llm_comments.PendingGame"><code class="xref py py-class docutils literal notranslate"><span class="pre">PendingGame</span></code></a></span>) – Requête de la partie.</p></li>
 <li><p><strong>text</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Texte de réponse, ou None si la requête a échoué.</p></li>
@@ -260,12 +301,33 @@ calcule rien. Sa réponse est vérifiée localement avant d’être posée dans 
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.llm_comments.missing_moments">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">missing_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#missing_moments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.missing_moments" title="Link to this definition"></a></dt>
+<dd><p>Moments des dossiers sans commentaire accepté, avec le défaut relevé.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>result</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]</span>) – Résultat de <cite>parse_response</cite>.</p></li>
+<li><p><strong>dossiers</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span>) – Dossiers de faits envoyés au LLM.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Défaut par demi-coup manquant (rejeté ou absent de la réponse).</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.parse_response">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">parse_response</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#parse_response"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.parse_response" title="Link to this definition"></a></dt>
 <dd><p>Vérifie la réponse du LLM contre les dossiers de faits.</p>
-<p>Un moment dont une ligne est illégale ou absente du dossier, ou dont une
-évaluation s’écarte de plus de <cite>EVAL_TOLERANCE</cite>, est rejeté (avertissement) :
-il garde son commentaire chiffré.</p>
+<p>Un moment dont une ligne est illégale ou absente du dossier, dont une
+évaluation s’écarte de plus de <cite>EVAL_TOLERANCE</cite>, ou dont le commentaire est
+vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une
+<cite>idee_cle</cite> trop longue ou un <cite>theme</cite> hors liste sont seulement ignorés.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -274,8 +336,9 @@ il garde son commentaire chiffré.</p>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>[…], “resume”: str}` des seuls éléments valides, ou None
-si la réponse est inexploitable.</p>
+<dd class="field-even"><p>[…], “resume”: str, “rejetes”: […]}` des seuls éléments
+valides (<cite>rejetes</cite> : <cite>{“ply”, “defaut”}</cite> des moments rejetés), ou None si
+la réponse est inexploitable.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>] | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>

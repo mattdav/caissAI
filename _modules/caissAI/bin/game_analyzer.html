@@ -102,6 +102,7 @@
     <span class="n">passes_p_err_thresholds</span><span class="p">,</span>
     <span class="n">reply_es</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.questions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Question</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">classify_epd</span><span class="p">,</span>
     <span class="n">clean_previous_variations</span><span class="p">,</span>
@@ -923,6 +924,8 @@
     <span class="n">deep_comments</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
     <span class="n">cache_dir</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">batch_out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">llm_comments</span><span class="o">.</span><span class="n">PendingGame</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">questions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">source_pgn</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Game</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Iterate through a game from the last theoretical move to the end.</span>
 <span class="sd">    For each move, detect if it is a critical one.</span>
@@ -955,15 +958,28 @@
 <span class="sd">        batch_out (list, optional): If given, the LLM request is appended here</span>
 <span class="sd">            instead of being sent (Batch API); the caller applies the answer</span>
 <span class="sd">            with `llm_comments.finish_pending`.</span>
+<span class="sd">        questions (list, optional): Player&#39;s questions (see</span>
+<span class="sd">            `questions.read_questions`). Each one is always a commented moment,</span>
+<span class="sd">            even with ``deep_comments`` at 0.</span>
+<span class="sd">        source_pgn (str, optional): The player&#39;s PGN with its comments and</span>
+<span class="sd">            variations, hashed for the cache key. Defaults to ``str(game)``.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Game: The annotated game.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">deep</span> <span class="o">=</span> <span class="n">comment</span> <span class="ow">and</span> <span class="n">deep_comments</span> <span class="o">&gt;</span> <span class="mi">0</span>
-    <span class="n">key</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">cache_key</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">game</span><span class="p">),</span> <span class="n">deep_comments</span><span class="p">,</span> <span class="n">player_color</span><span class="p">,</span> <span class="n">openai_model</span><span class="p">)</span>
+    <span class="n">questions</span> <span class="o">=</span> <span class="n">questions</span> <span class="ow">or</span> <span class="p">[]</span>
+    <span class="n">deep</span> <span class="o">=</span> <span class="n">comment</span> <span class="ow">and</span> <span class="p">(</span><span class="n">deep_comments</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">questions</span><span class="p">))</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">cache_key</span><span class="p">(</span>
+        <span class="n">source_pgn</span> <span class="k">if</span> <span class="n">source_pgn</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">game</span><span class="p">),</span>
+        <span class="n">deep_comments</span><span class="p">,</span>
+        <span class="n">player_color</span><span class="p">,</span>
+        <span class="n">openai_model</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="n">cache_path</span> <span class="o">=</span> <span class="n">cache_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json&quot;</span> <span class="k">if</span> <span class="n">deep</span> <span class="ow">and</span> <span class="n">cache_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">cached</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">load_cache</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
-    <span class="n">opening_node</span> <span class="o">=</span> <span class="n">classify_opening</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">)</span>
+    <span class="n">opening_node</span> <span class="o">=</span> <span class="n">_reach_questions</span><span class="p">(</span>
+        <span class="n">classify_opening</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">),</span> <span class="n">questions</span>
+    <span class="p">)</span>
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">extract_game_data</span><span class="p">(</span><span class="n">opening_node</span><span class="p">)</span>
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">)</span>
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">evaluate_game</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="n">n_workers</span><span class="p">)</span>
@@ -995,6 +1011,7 @@
             <span class="n">color</span><span class="o">=</span><span class="n">player_color</span><span class="p">,</span>
             <span class="n">k</span><span class="o">=</span><span class="n">deep_comments</span> <span class="k">if</span> <span class="n">deep</span> <span class="k">else</span> <span class="n">MOMENTS_K</span><span class="p">,</span>
             <span class="n">annotated</span><span class="o">=</span><span class="n">annotated</span><span class="p">,</span>
+            <span class="n">questions</span><span class="o">=</span><span class="n">questions</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">moments_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">moments_out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">dossiers</span><span class="p">)</span>
@@ -1021,6 +1038,21 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_reach_questions</span><span class="p">(</span><span class="n">opening_node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">,</span> <span class="n">questions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">GameNode</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Remonte le début de l&#39;analyse jusqu&#39;au premier coup questionné.</span>
+
+<span class="sd">    Deux lignes d&#39;analyse précèdent toute ligne annotée (`_build_analysis_columns`) :</span>
+<span class="sd">    le départ est donc le coup qui précède d&#39;un demi-coup le premier coup questionné.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">questions</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">opening_node</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">q</span><span class="o">.</span><span class="n">ply</span> <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="n">questions</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span>
+    <span class="n">node</span> <span class="o">=</span> <span class="n">opening_node</span>
+    <span class="k">while</span> <span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">&gt;</span> <span class="n">start</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span>
+    <span class="k">return</span> <span class="n">node</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_deep_comment</span><span class="p">(</span>
     <span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span>
     <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
@@ -1036,14 +1068,16 @@
         <span class="n">body</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">build_request</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">batch_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">batch_out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-                <span class="n">llm_comments</span><span class="o">.</span><span class="n">PendingGame</span><span class="p">(</span><span class="s2">&quot;partie&quot;</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">)</span>
+                <span class="n">llm_comments</span><span class="o">.</span><span class="n">PendingGame</span><span class="p">(</span>
+                    <span class="s2">&quot;partie&quot;</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">config_path</span>
+                <span class="p">)</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="n">game</span>
         <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;White&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;?&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;Black&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;?&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="n">text</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">request_comments</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
-        <span class="n">result</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">parse_response</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">llm_comments</span><span class="o">.</span><span class="n">save_cache</span><span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">complete_result</span><span class="p">(</span>
+            <span class="n">client</span><span class="p">,</span> <span class="n">game</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">,</span> <span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">,</span> <span class="n">cache_path</span><span class="p">)</span>
+        <span class="p">)</span>
     <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">llm_comments</span><span class="o">.</span><span class="n">apply_comments</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">game</span>

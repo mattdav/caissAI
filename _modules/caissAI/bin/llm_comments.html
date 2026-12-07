@@ -93,7 +93,7 @@
 <span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1"># À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.</span>
-<span class="n">PROMPT_VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;2&quot;</span>
+<span class="n">PROMPT_VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;4&quot;</span>
 <span class="n">REFERENCE_FILE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;commentaire_reference.txt&quot;</span>
 <span class="n">THEMES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">&quot;pion-isole&quot;</span><span class="p">,</span>
@@ -144,6 +144,7 @@
     <span class="p">},</span>
 <span class="p">}</span>
 
+<span class="n">_MARKER</span> <span class="o">=</span> <span class="s2">&quot;Dossiers de faits des moments à commenter :</span><span class="se">\n</span><span class="s2">&quot;</span>
 <span class="n">_TO_FRENCH</span> <span class="o">=</span> <span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">&quot;KQRBN&quot;</span><span class="p">,</span> <span class="s2">&quot;RDTFC&quot;</span><span class="p">)</span>
 <span class="n">_TO_ENGLISH</span> <span class="o">=</span> <span class="nb">str</span><span class="o">.</span><span class="n">maketrans</span><span class="p">(</span><span class="s2">&quot;RDTFC&quot;</span><span class="p">,</span> <span class="s2">&quot;KQRBN&quot;</span><span class="p">)</span>
 <span class="n">_SAN</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">&quot;(?:O-O(?:-O)?|[RDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFC])?)[+#]?[!?]*(?!\w)&quot;</span>
@@ -159,7 +160,7 @@
 <span class="s2">le dossier de faits de chaque moment. Rédiger à partir de ces faits, sans rien </span><span class="se">\</span>
 <span class="s2">calculer.</span>
 
-<span class="s2">Pour chaque moment, 80 à 180 mots, dans cet ordre :</span>
+<span class="s2">Pour chaque moment sans `question`, 80 à 180 mots, dans cet ordre :</span>
 <span class="s2">1. une question directrice tirée de la structure (le coup aide-t-il ou gêne-t-il </span><span class="se">\</span>
 <span class="s2">le plan ?), jamais un simple chiffre ;</span>
 <span class="s2">2. ce que demandait la position ;</span>
@@ -168,6 +169,21 @@
 <span class="s2">4. une ligne moteur citée, pour le coup joué ou l&#39;alternative ;</span>
 <span class="s2">5. une nuance honnête si l&#39;écart est faible : « plus simple » ne veut pas dire </span><span class="se">\</span>
 <span class="s2">« bien meilleur ».</span>
+<span class="s2">Si le dossier contient une `question`, le joueur l&#39;a posée sur ce coup : le </span><span class="se">\</span>
+<span class="s2">commentaire y répond explicitement, en 150 à 300 mots. Il dit d&#39;abord, dans </span><span class="se">\</span>
+<span class="s2">l&#39;absolu, ce que demandait la position ; puis il répond une à une aux hypothèses </span><span class="se">\</span>
+<span class="s2">du joueur contenues dans `texte`, et dit clairement quand elles sont fausses. Chaque </span><span class="se">\</span>
+<span class="s2">hypothèse est confirmée ou infirmée par au moins un fait concret du dossier : </span><span class="se">\</span>
+<span class="s2">stratégique (pièce et case, structure de pions, case clé et son contrôle, activité </span><span class="se">\</span>
+<span class="s2">des pièces, espace) ou tactique (menace, ligne moteur citée avec son évaluation). </span><span class="se">\</span>
+<span class="s2">Pas de formule générale (« simplifie la position », « reste solide ») sans le fait </span><span class="se">\</span>
+<span class="s2">qui la justifie. Les `lignes_du_joueur` sont celles que le joueur veut voir </span><span class="se">\</span>
+<span class="s2">discutées : les citer (coups du dossier, avec leur numéro de départ) et les juger </span><span class="se">\</span>
+<span class="s2">avec leur `stockfish` quand elles éclairent la réponse.</span>
+<span class="s2">Seule `suite_de_la_partie` décrit la partie jouée (les demi-coups réellement </span><span class="se">\</span>
+<span class="s2">joués, à partir du coup du moment inclus). `stockfish`, `ligne_jouee`, </span><span class="se">\</span>
+<span class="s2">`coup_naturel` et `menace_si_passe` sont des analyses : ne jamais présenter une </span><span class="se">\</span>
+<span class="s2">ligne d&#39;analyse comme la suite de la partie.</span>
 <span class="s2">Si le dossier contient un `coup_naturel`, expliquer ce qu&#39;il néglige avant de dire ce </span><span class="se">\</span>
 <span class="s2">que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si </span><span class="se">\</span>
 <span class="s2">l&#39;adversaire l&#39;a jouée.</span>
@@ -187,7 +203,10 @@
 
 <span class="s2">Thèmes autorisés : </span><span class="si">{themes}</span><span class="s2">.</span>
 
-<span class="s2">Exemple de référence (commentaire de 10…b6, partie 316) :</span>
+<span class="s2">Exemples de référence : deux réponses à des questions de joueur, validées par un </span><span class="se">\</span>
+<span class="s2">entraîneur. Elles montrent le niveau d&#39;argumentation attendu (chaque affirmation </span><span class="se">\</span>
+<span class="s2">appuyée sur une pièce, une case, une structure ou une ligne) ; ne pas en reprendre </span><span class="se">\</span>
+<span class="s2">le contenu.</span>
 <span class="si">{reference}</span>
 <span class="s2">&quot;&quot;&quot;</span>
 
@@ -205,7 +224,10 @@
     <span class="c1">#: Dossiers de faits des moments, pour la vérification.</span>
     <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
     <span class="c1">#: Fichier de cache de la partie, ou None.</span>
-    <span class="n">cache_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span></div>
+    <span class="n">cache_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="c1">#: Modèle et dossier `config/`, pour relancer une question rejetée.</span>
+    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
+    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
@@ -215,7 +237,15 @@
 
 
 <span class="c1"># Clés du dossier portant des coups en SAN (voir `moments._dossier`).</span>
-<span class="n">_SAN_KEYS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;coup&quot;</span><span class="p">,</span> <span class="s2">&quot;coup_joue&quot;</span><span class="p">,</span> <span class="s2">&quot;derniers_coups&quot;</span><span class="p">,</span> <span class="s2">&quot;pv&quot;</span><span class="p">,</span> <span class="s2">&quot;ligne_de_refutation&quot;</span><span class="p">}</span>
+<span class="n">_SAN_KEYS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;coup&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;coup_joue&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;coups&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;derniers_coups&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;suite_de_la_partie&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;pv&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;ligne_de_refutation&quot;</span><span class="p">,</span>
+<span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_french</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
@@ -330,6 +360,7 @@
     <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
     <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">defect</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Construit le corps de la requête : préfixe stable, puis la partie.</span>
 
@@ -337,16 +368,25 @@
 <span class="sd">        game: Partie nettoyée (sans commentaires).</span>
 <span class="sd">        dossiers: Dossiers de faits des moments (peut être vide : résumé seul).</span>
 <span class="sd">        model: Modèle OpenAI.</span>
-<span class="sd">        config_path: Dossier `config/` (exemple de référence).</span>
+<span class="sd">        config_path: Dossier `config/` (exemples de référence).</span>
+<span class="sd">        defect: Défaut relevé par la vérification sur un commentaire précédent</span>
+<span class="sd">            (nouvel essai d&#39;un moment questionné), ou None.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Arguments de `client.responses.create`, aussi le corps d&#39;une requête Batch.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">reference</span> <span class="o">=</span> <span class="p">(</span><span class="n">config_path</span> <span class="o">/</span> <span class="n">REFERENCE_FILE</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
     <span class="n">instructions</span> <span class="o">=</span> <span class="n">_STYLE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">themes</span><span class="o">=</span><span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">THEMES</span><span class="p">),</span> <span class="n">reference</span><span class="o">=</span><span class="n">reference</span><span class="p">)</span>
+    <span class="n">retry</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="s2">&quot;Le commentaire précédent de ce moment a été rejeté par la vérification : &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">defect</span><span class="si">}</span><span class="s2">. Le reprendre sans ce défaut : ne citer que des lignes et des &quot;</span>
+        <span class="s2">&quot;évaluations du dossier.</span><span class="se">\n\n</span><span class="s2">&quot;</span>
+        <span class="k">if</span> <span class="n">defect</span>
+        <span class="k">else</span> <span class="s2">&quot;&quot;</span>
+    <span class="p">)</span>
     <span class="n">entree</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="sa">f</span><span class="s2">&quot;Partie (notation anglaise, pour le résumé) :</span><span class="se">\n</span><span class="si">{</span><span class="n">game</span><span class="si">}</span><span class="se">\n\n</span><span class="s2">&quot;</span>
-        <span class="s2">&quot;Dossiers de faits des moments à commenter :</span><span class="se">\n</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;Partie (notation anglaise, pour le résumé) :</span><span class="se">\n</span><span class="si">{</span><span class="n">game</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">retry</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_MARKER</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">([</span><span class="n">_french</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dossiers</span><span class="p">],</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
     <span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
@@ -380,6 +420,15 @@
         <span class="n">after_played</span><span class="o">.</span><span class="n">push_san</span><span class="p">(</span><span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;coup_joue&quot;</span><span class="p">])</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">after_played</span><span class="p">,</span> <span class="p">[</span><span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;punition&quot;</span><span class="p">][</span><span class="s2">&quot;coup&quot;</span><span class="p">]]))</span>
     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="kc">None</span><span class="p">,</span> <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;derniers_coups&quot;</span><span class="p">]))</span>
+    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">board</span><span class="p">,</span> <span class="n">dossier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;suite_de_la_partie&quot;</span><span class="p">,</span> <span class="p">[])))</span>
+    <span class="k">for</span> <span class="n">player_line</span> <span class="ow">in</span> <span class="n">dossier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;question&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;lignes_du_joueur&quot;</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">chess</span><span class="o">.</span><span class="n">Board</span><span class="p">(</span><span class="n">player_line</span><span class="p">[</span><span class="s2">&quot;fen_depart&quot;</span><span class="p">])</span>
+        <span class="n">moves</span> <span class="o">=</span> <span class="n">player_line</span><span class="p">[</span><span class="s2">&quot;coups&quot;</span><span class="p">]</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">start</span><span class="p">,</span> <span class="n">moves</span><span class="p">))</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">moves</span><span class="p">,</span> <span class="o">*</span><span class="n">ligne</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">]])</span>
+            <span class="k">for</span> <span class="n">ligne</span> <span class="ow">in</span> <span class="n">player_line</span><span class="p">[</span><span class="s2">&quot;stockfish&quot;</span><span class="p">][</span><span class="s2">&quot;lignes&quot;</span><span class="p">]</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="n">lines</span>
 
 
@@ -442,14 +491,22 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_moment_problem</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">dossier</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Premier défaut d&#39;un commentaire de moment, ou None s&#39;il est valide.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;theme&quot;</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">THEMES</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;thème hors liste&quot;</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;idee_cle&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="n">IDEE_CLE_MAX_WORDS</span><span class="p">:</span>
-        <span class="k">return</span> <span class="s2">&quot;idée clé trop longue&quot;</span>
-    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;commentaire&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;idee_cle&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;commentaire&quot;</span><span class="p">):</span>
         <span class="k">return</span> <span class="s2">&quot;commentaire vide&quot;</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">&#39;commentaire&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;idee_cle&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
     <span class="k">return</span> <span class="n">_text_problem</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="p">[</span><span class="n">dossier</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_drop_form_defects</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Copie de `item` sans `idee_cle` trop longue ni `theme` hors liste.&quot;&quot;&quot;</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;idee_cle&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="n">IDEE_CLE_MAX_WORDS</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Demi-coup </span><span class="si">%s</span><span class="s2"> : idée clé trop longue, ignorée&quot;</span><span class="p">,</span> <span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ply&quot;</span><span class="p">))</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;idee_cle&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">&quot;theme&quot;</span> <span class="ow">in</span> <span class="n">kept</span> <span class="ow">and</span> <span class="n">kept</span><span class="p">[</span><span class="s2">&quot;theme&quot;</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">THEMES</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Demi-coup </span><span class="si">%s</span><span class="s2"> : thème hors liste, ignoré&quot;</span><span class="p">,</span> <span class="n">kept</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ply&quot;</span><span class="p">))</span>
+        <span class="n">kept</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">&quot;theme&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">kept</span>
 
 
 <div class="viewcode-block" id="parse_response">
@@ -458,17 +515,19 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">parse_response</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Vérifie la réponse du LLM contre les dossiers de faits.</span>
 
-<span class="sd">    Un moment dont une ligne est illégale ou absente du dossier, ou dont une</span>
-<span class="sd">    évaluation s&#39;écarte de plus de `EVAL_TOLERANCE`, est rejeté (avertissement) :</span>
-<span class="sd">    il garde son commentaire chiffré.</span>
+<span class="sd">    Un moment dont une ligne est illégale ou absente du dossier, dont une</span>
+<span class="sd">    évaluation s&#39;écarte de plus de `EVAL_TOLERANCE`, ou dont le commentaire est</span>
+<span class="sd">    vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une</span>
+<span class="sd">    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        text: Texte JSON de la réponse.</span>
 <span class="sd">        dossiers: Dossiers de faits envoyés au LLM.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        `{&quot;moments&quot;: [...], &quot;resume&quot;: str}` des seuls éléments valides, ou None</span>
-<span class="sd">        si la réponse est inexploitable.</span>
+<span class="sd">        `{&quot;moments&quot;: [...], &quot;resume&quot;: str, &quot;rejetes&quot;: [...]}` des seuls éléments</span>
+<span class="sd">        valides (`rejetes` : `{&quot;ply&quot;, &quot;defaut&quot;}` des moments rejetés), ou None si</span>
+<span class="sd">        la réponse est inexploitable.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
@@ -479,16 +538,19 @@
         <span class="k">return</span> <span class="kc">None</span>
     <span class="n">by_ply</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">]:</span> <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dossiers</span><span class="p">}</span>
     <span class="n">accepted</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">rejected</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
         <span class="n">dossier</span> <span class="o">=</span> <span class="n">by_ply</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ply&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">dossier</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Commentaire rejeté : demi-coup absent des dossiers&quot;</span><span class="p">)</span>
             <span class="k">continue</span>
+        <span class="n">item</span> <span class="o">=</span> <span class="n">_drop_form_defects</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
         <span class="n">problem</span> <span class="o">=</span> <span class="n">_moment_problem</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">dossier</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
             <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
                 <span class="s2">&quot;Commentaire du demi-coup </span><span class="si">%s</span><span class="s2"> rejeté : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">],</span> <span class="n">problem</span>
             <span class="p">)</span>
+            <span class="n">rejected</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;ply&quot;</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">],</span> <span class="s2">&quot;defaut&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">})</span>
             <span class="k">continue</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;stockfish&quot;</span><span class="p">][</span><span class="s2">&quot;lignes&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">variante</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">best</span><span class="p">[</span><span class="s2">&quot;coup&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;coup_joue&quot;</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
@@ -502,7 +564,101 @@
     <span class="k">if</span> <span class="n">problem</span><span class="p">:</span>
         <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Résumé rejeté : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">problem</span><span class="p">)</span>
         <span class="n">resume</span> <span class="o">=</span> <span class="s2">&quot;&quot;</span>
-    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;moments&quot;</span><span class="p">:</span> <span class="n">accepted</span><span class="p">,</span> <span class="s2">&quot;resume&quot;</span><span class="p">:</span> <span class="n">resume</span><span class="p">}</span></div>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;moments&quot;</span><span class="p">:</span> <span class="n">accepted</span><span class="p">,</span> <span class="s2">&quot;resume&quot;</span><span class="p">:</span> <span class="n">resume</span><span class="p">,</span> <span class="s2">&quot;rejetes&quot;</span><span class="p">:</span> <span class="n">rejected</span><span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="missing_moments">
+<a class="viewcode-back" href="../../../api/caissAI.bin.llm_comments.html#caissAI.bin.llm_comments.missing_moments">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">missing_moments</span><span class="p">(</span>
+    <span class="n">result</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Moments des dossiers sans commentaire accepté, avec le défaut relevé.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        result: Résultat de `parse_response`.</span>
+<span class="sd">        dossiers: Dossiers de faits envoyés au LLM.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Défaut par demi-coup manquant (rejeté ou absent de la réponse).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">done</span> <span class="o">=</span> <span class="p">{</span><span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">]}</span>
+    <span class="n">defects</span> <span class="o">=</span> <span class="p">{</span><span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">]:</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;defaut&quot;</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;rejetes&quot;</span><span class="p">,</span> <span class="p">[])}</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">d</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">]:</span> <span class="n">defects</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">],</span> <span class="s2">&quot;commentaire absent de la réponse&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dossiers</span>
+        <span class="k">if</span> <span class="n">d</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">done</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_retry_question</span><span class="p">(</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">OpenAI</span><span class="p">,</span>
+    <span class="n">game</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">Game</span><span class="p">,</span>
+    <span class="n">dossier</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="n">defect</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Second appel pour un seul moment questionné : commentaire accepté et défaut.&quot;&quot;&quot;</span>
+    <span class="n">body</span> <span class="o">=</span> <span class="n">build_request</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="p">[</span><span class="n">dossier</span><span class="p">],</span> <span class="n">model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">,</span> <span class="n">defect</span><span class="p">)</span>
+    <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;nouvel essai du demi-coup </span><span class="si">{</span><span class="n">dossier</span><span class="p">[</span><span class="s1">&#39;demi_coup&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="n">retry</span> <span class="o">=</span> <span class="n">parse_response</span><span class="p">(</span><span class="n">request_comments</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="n">label</span><span class="p">),</span> <span class="p">[</span><span class="n">dossier</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">retry</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span><span class="p">,</span> <span class="n">defect</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">retry</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">]</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span><span class="p">),</span> <span class="n">missing_moments</span><span class="p">(</span><span class="n">retry</span><span class="p">,</span> <span class="p">[</span><span class="n">dossier</span><span class="p">])</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+        <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">],</span> <span class="n">defect</span>
+    <span class="p">)</span>
+
+
+<div class="viewcode-block" id="complete_result">
+<a class="viewcode-back" href="../../../api/caissAI.bin.llm_comments.html#caissAI.bin.llm_comments.complete_result">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">complete_result</span><span class="p">(</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">OpenAI</span><span class="p">,</span>
+    <span class="n">game</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">Game</span><span class="p">,</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+    <span class="n">llm</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Vérifie la réponse, relance une fois chaque question rejetée, met en cache.</span>
+
+<span class="sd">    Un moment questionné rejeté ou absent est redemandé seul, avec son défaut.</span>
+<span class="sd">    S&#39;il échoue encore, il est listé dans `questions_rejetees`. Un résultat où</span>
+<span class="sd">    un moment manque n&#39;est jamais mis en cache : il serait resservi tel quel.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        client: Client OpenAI.</span>
+<span class="sd">        game: Partie annotée (entrée du nouvel essai).</span>
+<span class="sd">        text: Texte JSON de la réponse.</span>
+<span class="sd">        dossiers: Dossiers de faits envoyés au LLM.</span>
+<span class="sd">        llm: Modèle, dossier `config/` et fichier de cache (ou None).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le résultat, ou None si la réponse est inexploitable.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">,</span> <span class="n">cache_path</span> <span class="o">=</span> <span class="n">llm</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">parse_response</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="p">{</span><span class="n">d</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">]:</span> <span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">dossiers</span> <span class="k">if</span> <span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;question&quot;</span><span class="p">)}</span>
+    <span class="n">result</span><span class="p">[</span><span class="s2">&quot;questions_rejetees&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ply</span><span class="p">,</span> <span class="n">defect</span> <span class="ow">in</span> <span class="n">missing_moments</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">ply</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">asked</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">item</span><span class="p">,</span> <span class="n">defect</span> <span class="o">=</span> <span class="n">_retry_question</span><span class="p">(</span>
+            <span class="n">client</span><span class="p">,</span> <span class="n">game</span><span class="p">,</span> <span class="n">asked</span><span class="p">[</span><span class="n">ply</span><span class="p">],</span> <span class="n">defect</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">config_path</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">item</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">result</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Question du demi-coup </span><span class="si">%s</span><span class="s2"> sans réponse : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">ply</span><span class="p">,</span> <span class="n">defect</span><span class="p">)</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">&quot;questions_rejetees&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;ply&quot;</span><span class="p">:</span> <span class="n">ply</span><span class="p">,</span> <span class="s2">&quot;defaut&quot;</span><span class="p">:</span> <span class="n">defect</span><span class="p">})</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">missing_moments</span><span class="p">(</span><span class="n">result</span><span class="p">,</span> <span class="n">dossiers</span><span class="p">):</span>
+        <span class="n">save_cache</span><span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">result</span></div>
 
 
 
@@ -572,6 +728,10 @@
             <span class="k">for</span> <span class="n">san</span> <span class="ow">in</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;variante&quot;</span><span class="p">]:</span>
                 <span class="n">moves</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">board</span><span class="o">.</span><span class="n">push_san</span><span class="p">(</span><span class="n">san</span><span class="p">))</span>
             <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">add_line</span><span class="p">(</span><span class="n">moves</span><span class="p">,</span> <span class="n">comment</span><span class="o">=</span><span class="s2">&quot;Meilleure variante.&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;questions_rejetees&quot;</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">nodes</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">node</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">comment</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;Réponse rejetée par la vérification : </span><span class="si">{</span><span class="n">item</span><span class="p">[</span><span class="s1">&#39;defaut&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span>
     <span class="k">if</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;resume&quot;</span><span class="p">]:</span>
         <span class="n">game</span><span class="o">.</span><span class="n">end</span><span class="p">()</span><span class="o">.</span><span class="n">comment</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot; - </span><span class="si">{</span><span class="n">result</span><span class="p">[</span><span class="s1">&#39;resume&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span></div>
 
@@ -653,20 +813,32 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.llm_comments.html#caissAI.bin.llm_comments.finish_pending">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">finish_pending</span><span class="p">(</span>
-    <span class="n">game</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">Game</span><span class="p">,</span> <span class="n">pending</span><span class="p">:</span> <span class="n">PendingGame</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">OpenAI</span><span class="p">,</span>
+    <span class="n">game</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">Game</span><span class="p">,</span>
+    <span class="n">pending</span><span class="p">:</span> <span class="n">PendingGame</span><span class="p">,</span>
+    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Applique la réponse d&#39;un lot à sa partie et la met en cache.</span>
 
+<span class="sd">    Une question rejetée est relancée par un appel direct (hors lot).</span>
+
 <span class="sd">    Args:</span>
+<span class="sd">        client: Client OpenAI (nouvel essai des questions rejetées).</span>
 <span class="sd">        game: Partie annotée, modifiée en place.</span>
 <span class="sd">        pending: Requête de la partie.</span>
 <span class="sd">        text: Texte de réponse, ou None si la requête a échoué.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">parse_response</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">dossiers</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pending</span><span class="o">.</span><span class="n">config_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span>
-    <span class="n">save_cache</span><span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
-    <span class="n">apply_comments</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span></div>
+    <span class="n">result</span> <span class="o">=</span> <span class="n">complete_result</span><span class="p">(</span>
+        <span class="n">client</span><span class="p">,</span>
+        <span class="n">game</span><span class="p">,</span>
+        <span class="n">text</span><span class="p">,</span>
+        <span class="n">pending</span><span class="o">.</span><span class="n">dossiers</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">pending</span><span class="o">.</span><span class="n">model</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">config_path</span><span class="p">,</span> <span class="n">pending</span><span class="o">.</span><span class="n">cache_path</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">result</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">apply_comments</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span></div>
 
 </pre></div>
 
