@@ -1,8 +1,7 @@
 """File to define fixtures to be used by the tests."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
-from typing import Any
+from collections.abc import Iterable, Iterator, Mapping
+from typing import Any, cast
 
 import chess
 import chess.engine
@@ -66,6 +65,22 @@ def toby_lines(distribution: dict[str, float]) -> list[str]:
     return [*block(provisional), "Toby (provisional): ...", *block(distribution)]
 
 
+class _FakeAnalysis:
+    """Résultat d'analyse simulé : un contexte itérable sur des ``info``."""
+
+    def __init__(self, infos: list[dict[str, Any]]) -> None:
+        self._infos = infos
+
+    def __enter__(self) -> "_FakeAnalysis":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+    def __iter__(self) -> Iterator[dict[str, Any]]:
+        return iter(self._infos)
+
+
 class FakeTobyUci(chess.engine.SimpleEngine):
     """Moteur UCI simulé qui rejoue la sortie de Toby.
 
@@ -87,14 +102,21 @@ class FakeTobyUci(chess.engine.SimpleEngine):
         self.set_options: dict[str, Any] = {}
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
-    def configure(self, options: dict[str, Any]) -> None:
+    def configure(self, options: Mapping[str, str | int | bool | None]) -> None:
         """Mémorise les options, comme le moteur."""
         self.set_options.update(options)
 
-    @contextmanager
     def analysis(
-        self, board: chess.Board, limit: Any, multipv: int | None = None
-    ) -> Iterator[list[dict[str, Any]]]:
+        self,
+        board: chess.Board,
+        limit: chess.engine.Limit | None = None,
+        *,
+        multipv: int | None = None,
+        game: object = None,
+        info: chess.engine.Info = chess.engine.INFO_ALL,
+        root_moves: Iterable[chess.Move] | None = None,
+        options: Mapping[str, str | int | bool | None] | None = None,
+    ) -> chess.engine.SimpleAnalysisResult:
         """Rend les ``info string`` : ``lines``, sinon la distribution donnée.
 
         Sans distribution, tous les coups légaux sont équiprobables.
@@ -105,7 +127,10 @@ class FakeTobyUci(chess.engine.SimpleEngine):
             moves = [move.uci() for move in board.legal_moves]
             distribution = {uci: 1 / len(moves) for uci in moves}
         lines = self._lines if self._lines is not None else toby_lines(distribution)
-        yield [{"string": line} for line in lines]
+        return cast(
+            chess.engine.SimpleAnalysisResult,
+            _FakeAnalysis([{"string": line} for line in lines]),
+        )
 
     def quit(self) -> None:
         """Ferme le moteur simulé."""

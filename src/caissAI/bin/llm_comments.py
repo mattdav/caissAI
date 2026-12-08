@@ -22,7 +22,7 @@ from openai import OpenAI
 _log = logging.getLogger(__name__)
 
 # À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.
-PROMPT_VERSION: str = "2"
+PROMPT_VERSION: str = "4"
 REFERENCE_FILE: str = "commentaire_reference.txt"
 THEMES: tuple[str, ...] = (
     "pion-isole",
@@ -73,6 +73,7 @@ OUTPUT_FORMAT: dict[str, Any] = {
     },
 }
 
+_MARKER = "Dossiers de faits des moments à commenter :\n"
 _TO_FRENCH = str.maketrans("KQRBN", "RDTFC")
 _TO_ENGLISH = str.maketrans("RDTFC", "KQRBN")
 _SAN = r"(?:O-O(?:-O)?|[RDTFC]?[a-h]?[1-8]?x?[a-h][1-8](?:=[DTFC])?)[+#]?[!?]*(?!\w)"
@@ -88,7 +89,7 @@ Tout ce qui se calcule l'a été avant (Stockfish, python-chess, Maia) et figure
 le dossier de faits de chaque moment. Rédiger à partir de ces faits, sans rien \
 calculer.
 
-Pour chaque moment, 80 à 180 mots, dans cet ordre :
+Pour chaque moment sans `question`, 80 à 180 mots, dans cet ordre :
 1. une question directrice tirée de la structure (le coup aide-t-il ou gêne-t-il \
 le plan ?), jamais un simple chiffre ;
 2. ce que demandait la position ;
@@ -97,6 +98,21 @@ cases trouées) ;
 4. une ligne moteur citée, pour le coup joué ou l'alternative ;
 5. une nuance honnête si l'écart est faible : « plus simple » ne veut pas dire \
 « bien meilleur ».
+Si le dossier contient une `question`, le joueur l'a posée sur ce coup : le \
+commentaire y répond explicitement, en 150 à 300 mots. Il dit d'abord, dans \
+l'absolu, ce que demandait la position ; puis il répond une à une aux hypothèses \
+du joueur contenues dans `texte`, et dit clairement quand elles sont fausses. Chaque \
+hypothèse est confirmée ou infirmée par au moins un fait concret du dossier : \
+stratégique (pièce et case, structure de pions, case clé et son contrôle, activité \
+des pièces, espace) ou tactique (menace, ligne moteur citée avec son évaluation). \
+Pas de formule générale (« simplifie la position », « reste solide ») sans le fait \
+qui la justifie. Les `lignes_du_joueur` sont celles que le joueur veut voir \
+discutées : les citer (coups du dossier, avec leur numéro de départ) et les juger \
+avec leur `stockfish` quand elles éclairent la réponse.
+Seule `suite_de_la_partie` décrit la partie jouée (les demi-coups réellement \
+joués, à partir du coup du moment inclus). `stockfish`, `ligne_jouee`, \
+`coup_naturel` et `menace_si_passe` sont des analyses : ne jamais présenter une \
+ligne d'analyse comme la suite de la partie.
 Si le dossier contient un `coup_naturel`, expliquer ce qu'il néglige avant de dire ce \
 que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si \
 l'adversaire l'a jouée.
@@ -116,7 +132,10 @@ noirs : idem), sans coup ni évaluation chiffrés.
 
 Thèmes autorisés : {themes}.
 
-Exemple de référence (commentaire de 10…b6, partie 316) :
+Exemples de référence : deux réponses à des questions de joueur, validées par un \
+entraîneur. Elles montrent le niveau d'argumentation attendu (chaque affirmation \
+appuyée sur une pièce, une case, une structure ou une ligne) ; ne pas en reprendre \
+le contenu.
 {reference}
 """
 
@@ -133,6 +152,9 @@ class PendingGame:
     dossiers: list[dict[str, Any]]
     #: Fichier de cache de la partie, ou None.
     cache_path: Path | None
+    #: Modèle et dossier `config/`, pour relancer une question rejetée.
+    model: str = ""
+    config_path: Path | None = None
 
 
 def _norm(san: str) -> str:
@@ -141,7 +163,15 @@ def _norm(san: str) -> str:
 
 
 # Clés du dossier portant des coups en SAN (voir `moments._dossier`).
-_SAN_KEYS = {"coup", "coup_joue", "derniers_coups", "pv", "ligne_de_refutation"}
+_SAN_KEYS = {
+    "coup",
+    "coup_joue",
+    "coups",
+    "derniers_coups",
+    "suite_de_la_partie",
+    "pv",
+    "ligne_de_refutation",
+}
 
 
 def _french(value: Any, key: str = "") -> Any:
@@ -242,6 +272,7 @@ def build_request(
     dossiers: list[dict[str, Any]],
     model: str,
     config_path: Path,
+    defect: str | None = None,
 ) -> dict[str, Any]:
     """Construit le corps de la requête : préfixe stable, puis la partie.
 
@@ -249,16 +280,25 @@ def build_request(
         game: Partie nettoyée (sans commentaires).
         dossiers: Dossiers de faits des moments (peut être vide : résumé seul).
         model: Modèle OpenAI.
-        config_path: Dossier `config/` (exemple de référence).
+        config_path: Dossier `config/` (exemples de référence).
+        defect: Défaut relevé par la vérification sur un commentaire précédent
+            (nouvel essai d'un moment questionné), ou None.
 
     Returns:
         Arguments de `client.responses.create`, aussi le corps d'une requête Batch.
     """
     reference = (config_path / REFERENCE_FILE).read_text(encoding="utf-8").strip()
     instructions = _STYLE.format(themes=", ".join(THEMES), reference=reference)
+    retry = (
+        "Le commentaire précédent de ce moment a été rejeté par la vérification : "
+        f"{defect}. Le reprendre sans ce défaut : ne citer que des lignes et des "
+        "évaluations du dossier.\n\n"
+        if defect
+        else ""
+    )
     entree = (
-        f"Partie (notation anglaise, pour le résumé) :\n{game}\n\n"
-        "Dossiers de faits des moments à commenter :\n"
+        f"Partie (notation anglaise, pour le résumé) :\n{game}\n\n{retry}"
+        f"{_MARKER}"
         + json.dumps([_french(d) for d in dossiers], ensure_ascii=False, indent=1)
     )
     return {
@@ -291,6 +331,15 @@ def _lines(dossier: dict[str, Any]) -> list[tuple[chess.Board | None, list[str]]
         after_played.push_san(dossier["coup_joue"])
         lines.append((after_played, [dossier["punition"]["coup"]]))
     lines.append((None, dossier["derniers_coups"]))
+    lines.append((board, dossier.get("suite_de_la_partie", [])))
+    for player_line in dossier.get("question", {}).get("lignes_du_joueur", []):
+        start = chess.Board(player_line["fen_depart"])
+        moves = player_line["coups"]
+        lines.append((start, moves))
+        lines.extend(
+            (start, [*moves, *ligne["pv"]])
+            for ligne in player_line["stockfish"]["lignes"]
+        )
     return lines
 
 
@@ -353,31 +402,41 @@ def _text_problem(text: str, dossiers: list[dict[str, Any]]) -> str | None:
 
 def _moment_problem(item: dict[str, Any], dossier: dict[str, Any]) -> str | None:
     """Premier défaut d'un commentaire de moment, ou None s'il est valide."""
-    if item.get("theme") not in THEMES:
-        return "thème hors liste"
-    if len(str(item.get("idee_cle", "")).split()) > IDEE_CLE_MAX_WORDS:
-        return "idée clé trop longue"
-    text = f"{item.get('commentaire', '')} {item.get('idee_cle', '')}"
     if not item.get("commentaire"):
         return "commentaire vide"
+    text = f"{item['commentaire']} {item.get('idee_cle', '')}"
     return _text_problem(text, [dossier])
+
+
+def _drop_form_defects(item: dict[str, Any]) -> dict[str, Any]:
+    """Copie de `item` sans `idee_cle` trop longue ni `theme` hors liste."""
+    kept = dict(item)
+    if len(str(kept.get("idee_cle", "")).split()) > IDEE_CLE_MAX_WORDS:
+        _log.warning("Demi-coup %s : idée clé trop longue, ignorée", kept.get("ply"))
+        kept.pop("idee_cle")
+    if "theme" in kept and kept["theme"] not in THEMES:
+        _log.warning("Demi-coup %s : thème hors liste, ignoré", kept.get("ply"))
+        kept.pop("theme")
+    return kept
 
 
 @beartype
 def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Vérifie la réponse du LLM contre les dossiers de faits.
 
-    Un moment dont une ligne est illégale ou absente du dossier, ou dont une
-    évaluation s'écarte de plus de `EVAL_TOLERANCE`, est rejeté (avertissement) :
-    il garde son commentaire chiffré.
+    Un moment dont une ligne est illégale ou absente du dossier, dont une
+    évaluation s'écarte de plus de `EVAL_TOLERANCE`, ou dont le commentaire est
+    vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une
+    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés.
 
     Args:
         text: Texte JSON de la réponse.
         dossiers: Dossiers de faits envoyés au LLM.
 
     Returns:
-        `{"moments": [...], "resume": str}` des seuls éléments valides, ou None
-        si la réponse est inexploitable.
+        `{"moments": [...], "resume": str, "rejetes": [...]}` des seuls éléments
+        valides (`rejetes` : `{"ply", "defaut"}` des moments rejetés), ou None si
+        la réponse est inexploitable.
     """
     try:
         data = json.loads(text)
@@ -388,16 +447,19 @@ def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] 
         return None
     by_ply = {d["demi_coup"]: d for d in dossiers}
     accepted: list[dict[str, Any]] = []
+    rejected: list[dict[str, Any]] = []
     for item in items:
         dossier = by_ply.get(item.get("ply") if isinstance(item, dict) else None)
         if dossier is None:
             _log.warning("Commentaire rejeté : demi-coup absent des dossiers")
             continue
+        item = _drop_form_defects(item)
         problem = _moment_problem(item, dossier)
         if problem:
             _log.warning(
                 "Commentaire du demi-coup %s rejeté : %s", item["ply"], problem
             )
+            rejected.append({"ply": item["ply"], "defaut": problem})
             continue
         best = dossier["stockfish"]["lignes"][0]
         variante = best["pv"] if best["coup"] != dossier["coup_joue"] else None
@@ -411,7 +473,95 @@ def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] 
     if problem:
         _log.warning("Résumé rejeté : %s", problem)
         resume = ""
-    return {"moments": accepted, "resume": resume}
+    return {"moments": accepted, "resume": resume, "rejetes": rejected}
+
+
+@beartype
+def missing_moments(
+    result: dict[str, Any], dossiers: list[dict[str, Any]]
+) -> dict[int, str]:
+    """Moments des dossiers sans commentaire accepté, avec le défaut relevé.
+
+    Args:
+        result: Résultat de `parse_response`.
+        dossiers: Dossiers de faits envoyés au LLM.
+
+    Returns:
+        Défaut par demi-coup manquant (rejeté ou absent de la réponse).
+    """
+    done = {item["ply"] for item in result["moments"]}
+    defects = {item["ply"]: item["defaut"] for item in result.get("rejetes", [])}
+    return {
+        d["demi_coup"]: defects.get(d["demi_coup"], "commentaire absent de la réponse")
+        for d in dossiers
+        if d["demi_coup"] not in done
+    }
+
+
+def _retry_question(
+    client: OpenAI,
+    game: chess.pgn.Game,
+    dossier: dict[str, Any],
+    defect: str,
+    model: str,
+    config_path: Path,
+) -> tuple[dict[str, Any] | None, str]:
+    """Second appel pour un seul moment questionné : commentaire accepté et défaut."""
+    body = build_request(game, [dossier], model, config_path, defect)
+    label = f"nouvel essai du demi-coup {dossier['demi_coup']}"
+    retry = parse_response(request_comments(client, body, label), [dossier])
+    if retry is None:
+        return None, defect
+    found = retry["moments"]
+    return (found[0] if found else None), missing_moments(retry, [dossier]).get(
+        dossier["demi_coup"], defect
+    )
+
+
+@beartype
+def complete_result(
+    client: OpenAI,
+    game: chess.pgn.Game,
+    text: str,
+    dossiers: list[dict[str, Any]],
+    llm: tuple[str, Path, Path | None],
+) -> dict[str, Any] | None:
+    """Vérifie la réponse, relance une fois chaque question rejetée, met en cache.
+
+    Un moment questionné rejeté ou absent est redemandé seul, avec son défaut.
+    S'il échoue encore, il est listé dans `questions_rejetees`. Un résultat où
+    un moment manque n'est jamais mis en cache : il serait resservi tel quel.
+
+    Args:
+        client: Client OpenAI.
+        game: Partie annotée (entrée du nouvel essai).
+        text: Texte JSON de la réponse.
+        dossiers: Dossiers de faits envoyés au LLM.
+        llm: Modèle, dossier `config/` et fichier de cache (ou None).
+
+    Returns:
+        Le résultat, ou None si la réponse est inexploitable.
+    """
+    model, config_path, cache_path = llm
+    result = parse_response(text, dossiers)
+    if result is None:
+        return None
+    asked = {d["demi_coup"]: d for d in dossiers if d.get("question")}
+    result["questions_rejetees"] = []
+    for ply, defect in missing_moments(result, dossiers).items():
+        if ply not in asked:
+            continue
+        item, defect = _retry_question(
+            client, game, asked[ply], defect, model, config_path
+        )
+        if item is not None:
+            result["moments"].append(item)
+            continue
+        _log.warning("Question du demi-coup %s sans réponse : %s", ply, defect)
+        result["questions_rejetees"].append({"ply": ply, "defaut": defect})
+    if not missing_moments(result, dossiers):
+        save_cache(cache_path, result)
+    return result
 
 
 @beartype
@@ -472,6 +622,10 @@ def apply_comments(game: chess.pgn.Game, result: dict[str, Any]) -> None:
             for san in item["variante"]:
                 moves.append(board.push_san(san))
             node.parent.add_line(moves, comment="Meilleure variante.")
+    for item in result.get("questions_rejetees", []):
+        node = nodes.get(item["ply"])
+        if node is not None:
+            node.comment = f"Réponse rejetée par la vérification : {item['defaut']}."
     if result["resume"]:
         game.end().comment += f" - {result['resume']}"
 
@@ -544,17 +698,29 @@ def run_batch(client: OpenAI, pendings: list[PendingGame]) -> dict[str, str]:
 
 @beartype
 def finish_pending(
-    game: chess.pgn.Game, pending: PendingGame, text: str | None
+    client: OpenAI,
+    game: chess.pgn.Game,
+    pending: PendingGame,
+    text: str | None,
 ) -> None:
     """Applique la réponse d'un lot à sa partie et la met en cache.
 
+    Une question rejetée est relancée par un appel direct (hors lot).
+
     Args:
+        client: Client OpenAI (nouvel essai des questions rejetées).
         game: Partie annotée, modifiée en place.
         pending: Requête de la partie.
         text: Texte de réponse, ou None si la requête a échoué.
     """
-    result = None if text is None else parse_response(text, pending.dossiers)
-    if result is None:
+    if text is None or pending.config_path is None:
         return
-    save_cache(pending.cache_path, result)
-    apply_comments(game, result)
+    result = complete_result(
+        client,
+        game,
+        text,
+        pending.dossiers,
+        (pending.model, pending.config_path, pending.cache_path),
+    )
+    if result is not None:
+        apply_comments(game, result)

@@ -19,6 +19,11 @@ from chess import WHITE, Board
 DEFAULT_RATING_SOURCE: str = "FIDE"
 DEFAULT_TIME_CONTROL: str = "Classical"
 
+#: Délai (secondes) accordé à Toby pour répondre à une commande : il charge son
+#: réseau en une dizaine de secondes avant le premier `readyok`, au-delà des
+#: 10 s par défaut de python-chess.
+ENGINE_TIMEOUT_SECONDS: float = 120.0
+
 #: `N` est la probabilité de Toby en cent-millièmes.
 PROBABILITY_SCALE: int = 100_000
 
@@ -172,7 +177,9 @@ class TobyEngine:
         Returns:
             Le moteur prêt à répondre.
         """
-        engine = chess.engine.SimpleEngine.popen_uci(launch_command(command))
+        engine = chess.engine.SimpleEngine.popen_uci(
+            launch_command(command), timeout=ENGINE_TIMEOUT_SECONDS
+        )
         return cls(engine, rating_source, time_control)
 
     @beartype
@@ -197,7 +204,9 @@ class TobyEngine:
             absent a une probabilité nulle.
         """
         white, black = (
-            (player_elo, opponent_elo) if board.turn == WHITE else (opponent_elo, player_elo)
+            (player_elo, opponent_elo)
+            if board.turn == WHITE
+            else (opponent_elo, player_elo)
         )
         self._engine.configure(
             {

@@ -57,6 +57,7 @@ src/caissAI/
 │   ├── moments.py           # Moments clés (score, sélection, dossiers de faits)
 │   ├── paths.py             # Résolution CAISSAI_DATA_DIR / CAISSAI_LOG_DIR / CAISSAI_PGN
 │   ├── position_facts.py    # Faits de position purs (FEN/coups en entrée)
+│   ├── questions.py         # Questions du joueur (balise Q:) et leurs lignes
 │   └── utils.py             # I/O PGN, parsing --games, helpers (get_es, get_advantage…)
 └── config/
     └── lichess_eco.parquet  # Base ECO Lichess, ressource packagée (jamais écrite)
@@ -73,6 +74,8 @@ référence livrée avec le code, jamais écrite à l'exécution.
 
 ```text
 annotator.comment_games_from_file() / comment_game_from_input_dir()
+  │  questions.read_questions()  (balise Q:, avant clean_game) ; l'analyse travaille sur
+  │  une copie nettoyée de la partie du joueur (utils.copy_game + clean_game)
   │
   ▼  game_analyzer.classify_opening()       -> Game   (headers ECO/Opening, commentaire dernier coup théorique)
   ▼  game_analyzer.extract_game_data()      -> DataFrame  (nœud, coup, ELO, coup forcé)
@@ -86,11 +89,12 @@ annotator.comment_games_from_file() / comment_game_from_input_dir()
   ▼  game_analyzer.get_comment()            -> str        (commentaire textuel en français)
   ▼  game_analyzer.df_to_pgn()              -> Game       (reconstruction : NAGs, commentaires, variations)
        └─ comment_end()                     -> str        (commentaire sur le dernier nœud)
-  ▼  llm_comments (K>0, opt.)               -> Game       (1 appel : commentaires des K moments + résumé ; cache)
+  ▼  llm_comments (K>0 ou questions, opt.)  -> Game       (1 appel : commentaires des K moments + questions + résumé ; cache)
   ▼  game_analyzer.summarise_game() (K=0)   -> Game       (appel GPT, synthèse 3 phrases en commentaire final)
+  ▼  utils.merge_annotations()              -> Game       (annotations de caissAI ajoutées à la partie du joueur)
   │
   ▼
-PGN annoté
+PGN du joueur annoté
 ```
 
 ### Formule Oracle — Espérance de gain (`utils.get_es`)
@@ -156,7 +160,8 @@ complète de Toby ; un coup absent vaut 0) doit être conservée par `get_move_p
 - `time_control_from_header` — `TimeControl` PGN → `Classical`/`Rapid`/`Blitz`,
   `None` si illisible. `launch_command` — résout `CAISSAI_TOBY_PATH`.
 - Limite `nodes=1` + `multipv=500` : une limite de temps couperait la sortie
-  au bloc provisoire.
+  au bloc provisoire. `launch` porte le délai de commande à `ENGINE_TIMEOUT_SECONDS`
+  (Toby charge son réseau en ~10 s avant le premier `readyok`).
 
 ### `bin/utils.py`
 
@@ -204,17 +209,35 @@ semi-ouvertes, cases trouées), `square_control` (attaquants/défenseurs),
 retraite perdus après un coup), `piece_facts` (fous bloqués, pièces non défendues), `space` (cases de la moitié
 adverse contrôlées par chaque camp, avantage d'espace).
 
+### `bin/questions.py`
+
+- `read_questions(game) -> list[Question]` — commentaires de la ligne principale
+  qui commencent par `Q:` ; `Q:` hors ligne principale ignoré (avertissement).
+  Chaque `Question` porte ses `lignes` (`PlayerLine`) : variantes du coup et de la
+  réponse adverse, ligne principale seule, `PLAYER_LINES_MAX = 3`.
+- `moments.build_moments(..., questions=)` — un coup questionné est toujours un
+  moment (tous camps, même tactique ou plié), hors quota K ; `question` dans le
+  dossier (`texte`, `lignes_du_joueur` analysées en MultiPV 3). `process_game` remonte
+  le départ de l'analyse jusqu'au coup questionné si l'ouverture théorique le couvre.
+- `utils.merge_annotations` — le PGN produit part de la partie du joueur (commentaire
+  suivi de celui de caissAI par ` — `, NAG et variantes du joueur prioritaires).
+
 ### `bin/llm_comments.py`
 
 - `resolve_deep_comments(cli_value)` — CLI > `CAISSAI_DEEP_COMMENTS` > 4 ; `ValueError` si invalide.
 - `build_request`, `parse_response`, `request_comments` — requête Responses (schéma JSON strict,
   préfixe stable en `instructions`) ; `parse_response` rejette ligne illégale ou absente du dossier,
-  évaluation hors ±0,05, thème invalide.
+  évaluation hors ±0,05, commentaire vide ; `idee_cle` trop longue et `theme` hors liste sont ignorés.
+- `complete_result` — vérifie, redemande une fois chaque moment questionné rejeté ou absent
+  (appel direct, aussi en Batch), puis met en cache seulement un résultat sans moment manquant ;
+  un second échec donne `Réponse rejetée par la vérification : <défaut>.` sur le coup.
+- Dossier : `suite_de_la_partie` (coups réellement joués) est la seule description de la partie ;
+  le reste est de l'analyse. `PROMPT_VERSION` 4.
 - `cache_key` (PGN, K, camp, modèle, version du prompt), `load_cache`, `save_cache` — un JSON par partie sous `<CAISSAI_DATA_DIR>/cache/`.
 - `apply_comments` — commentaire sur le coup joué, une seule variante (`lignes[0].pv`,
   remplace la chiffrée), résumé en fin de partie.
 - `run_batch`, `finish_pending` — API Batch (`--batch`).
-- Exemple de référence : `config/commentaire_reference.txt` (ressource packagée).
+- Exemples de référence (deux réponses à des questions) : `config/commentaire_reference.txt` (ressource packagée).
 
 ### `bin/moments.py`
 

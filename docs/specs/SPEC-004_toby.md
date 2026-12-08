@@ -34,8 +34,8 @@ dépendances de caissAI.
 ### Non-objectifs
 
 - Aucune intégration dans caissAI (c'est l'objet de CAI-002).
-- Aucune mesure de Toby 2.0 : ses poids ne sont publiés que sur tribychess.org,
-  hors des réseaux autorisés au diagnostic. Tout ce qui suit vaut pour Toby 1.0.
+- Aucune mesure de Toby 2.0 dans les sections ci-dessus : elles valent pour
+  Toby 1.0. Toby 2.0 est mesuré dans `## Mesures — Toby 2.0 et Stockfish 19`.
 
 ## Constats
 
@@ -277,6 +277,190 @@ positions compliquées ne se lisent pas individuellement.
   Toby, et 0 sur 10 / 6 / 2 sur les compliquées. Ces effectifs sont trop
   faibles pour conclure quoi que ce soit : aucun écart entre modèles n'est
   établi sur M3.
+
+## Mesures — Toby 2.0 et Stockfish 19
+
+Reprise de M1 à M4 avec Toby 2.0 (paquet `Toby-linux-light-2.0-2026-11-22`,
+produit `Standard`, seul proposé sur CPU) et la référence Stockfish 19 livrée
+dans ce paquet (`Toby/stockfish/stockfish`), profondeur 14, MultiPV égal au
+nombre de coups légaux, 1 thread, 128 Mo de hash, python-chess 1.11.2. Les
+valeurs de Maia2, de Maia-3 brut et de Toby 1.0 ci-dessus restent celles
+mesurées avec Stockfish 17.1.
+
+### Écarts avec les mesures de Toby 1.0
+
+- **Référence** : Stockfish 19 au lieu de 17.1. Elle change la définition des
+  sous-ensembles : 159 positions compliquées au lieu de 106, et 2,1 % de coups
+  joués en erreur grave au lieu de 1,2 %. Les colonnes « coups joués = erreur
+  grave » et les lignes « compliquées » ne se comparent donc pas ligne à ligne
+  avec Toby 1.0.
+- **Échantillon** : le script d'échantillonnage de SPEC-004 n'a pas été
+  conservé, et les 1 200 positions mesurées ne sont **pas identiques** à celles
+  de Toby 1.0, malgré la même graine. Le script ci-dessous (graine `20261125`,
+  60 parties sur les 322 ayant les deux Elo) donne 3 718 positions, dont 25 à
+  coup unique, contre 3 693 dans SPEC-004 : sans les 25 positions à coup unique,
+  on retrouve exactement les 3 693 et la répartition par Elo de la population
+  (304 / 77 / 935 / 1 824 / 452 / 76 / 25). Le tirage des 1 200 diffère
+  encore (Elo 1000-1199 : 81 positions ici, 95 avant ; 1800-1999 : 159 contre
+  132), et aucune variante essayée (`random.sample` continu ou à neuf, mélange,
+  numpy) ne retrouve la répartition de SPEC-004. Les 1 200 positions de cette
+  section sont tirées des 3 718 et comptent 10 positions à coup unique.
+- **Comparaison** : les écarts avec Toby 1.0 mêlent donc le modèle, la
+  référence et l'échantillon ; seule la tendance se lit.
+
+```python
+import random, json, chess.pgn, io
+txt=open('/srv/donnees/caissai/mes parties.pgn',encoding='utf-8',errors='replace').read()
+f=io.StringIO(txt); games=[]
+while (g:=chess.pgn.read_game(f)): games.append(g)
+elig=[g for g in games if g.headers.get("WhiteElo","?").isdigit() and g.headers.get("BlackElo","?").isdigit()]
+print(len(games),len(elig))
+rng=random.Random(20261125)
+sel=rng.sample(elig,60)
+pos=[]
+for g in sel:
+    b=g.board()
+    for m in g.mainline_moves():
+        w=b.turn
+        pos.append(dict(fen=b.fen(),move=m.uci(),elo=int(g.headers["WhiteElo" if w else "BlackElo"]),we=int(g.headers["WhiteElo"]),be=int(g.headers["BlackElo"])))
+        b.push(m)
+print(len(pos))
+sub=sorted(rng.sample(range(len(pos)),1200))
+json.dump([pos[i] for i in sub],open('positions.json','w'))
+```
+
+Les scripts de mesure ne sont pas conservés dans le dépôt : ils écrivent une
+ligne JSON par position et reprennent après les positions déjà écrites.
+
+### Toby 2.0 (Standard)
+
+| Sous-ensemble | n | M1 coup naturel = coup joué | M2 coup naturel = erreur grave | coups joués = erreur grave | n erreurs graves naturelles | M3 « loufoques » | P(erreur grave) moyenne du modèle |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Toutes positions | 1200 | 61.5 % | 1.2 % | 2.1 % | 15 | 13 % (2/15) | 3.6 % |
+| Positions compliquées | 159 | 84.3 % | 2.5 % | 5.7 % | 4 | 25 % (1/4) | 12.1 % |
+| Elo 1000-1199 | 81 | 50.6 % | 2.5 % | 1.2 % | 2 | 50 % (1/2) | 3.8 % |
+| Elo 1200-1399 | 25 | 48.0 % | 0.0 % | 4.0 % | 0 | nan % (0/0) | 5.2 % |
+| Elo 1400-1599 | 315 | 59.0 % | 1.0 % | 1.9 % | 3 | 33 % (1/3) | 3.4 % |
+| Elo 1600-1799 | 593 | 64.8 % | 1.2 % | 1.7 % | 7 | 0 % (0/7) | 3.2 % |
+| Elo 1800-1999 | 159 | 59.7 % | 1.9 % | 3.8 % | 3 | 0 % (0/3) | 5.4 % |
+| Elo 2000-2199 | 20 | 70.0 % | 0.0 % | 5.0 % | 0 | nan % (0/0) | 2.0 % |
+| Elo 2200-2399 | 7 | 85.7 % | 0.0 % | 0.0 % | 0 | nan % (0/0) | 0.0 % |
+| Compliquées, Elo 1000-1199 | 7 | 100.0 % | 0.0 % | 0.0 % | 0 | nan % (0/0) | 18.6 % |
+| Compliquées, Elo 1200-1399 | 2 | 50.0 % | 0.0 % | 0.0 % | 0 | nan % (0/0) | 15.8 % |
+| Compliquées, Elo 1400-1599 | 34 | 91.2 % | 2.9 % | 5.9 % | 1 | 100 % (1/1) | 16.1 % |
+| Compliquées, Elo 1600-1799 | 79 | 81.0 % | 0.0 % | 6.3 % | 0 | nan % (0/0) | 7.4 % |
+| Compliquées, Elo 1800-1999 | 29 | 79.3 % | 10.3 % | 6.9 % | 3 | 0 % (0/3) | 20.9 % |
+| Compliquées, Elo 2000-2199 | 6 | 100.0 % | 0.0 % | 0.0 % | 0 | nan % (0/0) | 4.2 % |
+| Compliquées, Elo 2200-2399 | 2 | 100.0 % | 0.0 % | 0.0 % | 0 | nan % (0/0) | 0.1 % |
+
+### Lecture des mesures de Toby 2.0
+
+- **M1** : 61,5 % sur toutes les positions (Toby 1.0 : 58,3 % ; Maia2 : 49,9 %),
+  mais 84,3 % sur les compliquées contre 91,5 % pour Toby 1.0 (Maia2 : 81,1 %).
+- **M2** : le coup naturel est une erreur grave dans 1,2 % des positions
+  (15 cas) contre 0,2 % (3 cas) pour Toby 1.0 ; sur les compliquées, 2,5 %
+  (4 cas) contre 1,9 % (2 cas). Les coups réellement joués sont des erreurs
+  graves dans 2,1 % des positions avec Stockfish 19 : Toby 2.0 reste sous ce
+  taux, comme Toby 1.0 l'était sous le sien.
+- **M3** : 2 cas sur 15, 1 sur 4 sur les compliquées : trop peu pour conclure.
+- **Critère de la fiche** : Toby 2.0 fait moins bien que Toby 1.0 sur M1 des
+  compliquées (84,3 % contre 91,5 %) et sur M2 (1,2 % contre 0,2 %), mais avec
+  une référence et un échantillon différents (voir plus haut) : ces deux écarts
+  ne sont pas attribuables au modèle. Ils sont signalés pour décision.
+
+### M4 — temps (produit Standard)
+
+- **Mesure complète** (1 200 positions, machine partagée, charge 7 à 15) :
+  3,04 s en moyenne par position (médiane 2,01 s, p90 6,74 s, max 17,03 s),
+  hors première position (11,04 s : chargement du réseau compris).
+- **Mesure sur 60 positions** (positions 100 à 159, une position d'échauffement
+  écartée, charge de la machine de 5 à 6) : 2,27 s en moyenne (médiane 1,82 s,
+  p90 3,56 s, max 7,05 s) avec `Deepening` activé (défaut).
+- **Coût d'une partie de 40 coups** : environ **90 s** (2,3 s × 40) pour les
+  40 positions du joueur analysé, 120 s sur machine chargée ; environ
+  180 à 240 s avec les 80 demi-coups des deux camps. Le README de Toby annonce
+  environ 1 s par position sur CPU : cette valeur n'est pas atteinte ici
+  (8 cœurs partagés).
+- **`Deepening`** : sans effet sur l'appel de caissAI (`analysis` limité à
+  un nœud, `multipv=500`). Activé ou non, les 60 distributions sont
+  identiques ; le temps moyen passe de 2,27 s à 1,95 s, écart non établi à cette
+  charge. Réglage laissé à sa valeur par défaut.
+- **Threads** : `Stockfish Threads` et `Network Threads` restent à 0
+  (automatique) : Toby occupe alors environ 4 à 5 cœurs. Aucun gain à
+  plusieurs processus Toby en parallèle n'a été mesuré, et la machine de
+  mesure n'a pas de cœur libre : l'appel reste séquentiel.
+
+### Réglage retenu pour caissAI
+
+- Produit `Standard` (seul proposé sur CPU), `Display` = `Nibbler`,
+  `Rating Source` = `FIDE`, `Time Control` = `Classical` (remplacé par
+  l'en-tête PGN `TimeControl` quand il est lisible), `White Rating` et
+  `Black Rating` = Elo de chaque camp.
+- Appel : `analysis(board, Limit(nodes=1), multipv=500)`. Une limite de temps
+  couperait la sortie au bloc provisoire.
+- Délai de commande de python-chess porté à 120 s : Toby charge son réseau en
+  9,3 s avant le premier `readyok`, ce qui frôle les 10 s par défaut (première
+  position à 11,04 s dans la mesure complète ; un essai sur machine chargée a
+  dépassé le délai).
+- Coût : environ 90 s pour une partie de 40 coups du joueur.
+- À `quit`, python-chess ferme Toby sans erreur : le message
+  `terminate called without an active exception` n'est pas traité comme un
+  échec (aucune exception en fin de mesure).
+
+### Sortie brute de Toby 2.0 (`Display` = `Nibbler`)
+
+Position après 1.e4 e5 (Elo 1199 / 1099, FIDE, Classical). Le moteur émet un
+bloc provisoire puis un bloc final, chacun terminé par `node`, la masse des
+coups non listés (`toby others <masse> <nombre>`) et un résumé. Les colonnes
+après `P` sont omises ; `N` est en cent-millièmes, un coup absent vaut 0.
+
+```text
+f1b5  (10  ) N:     138 (+ 0) (P:  0.14%)
+c2c3  (9   ) N:     157 (+ 0) (P:  0.16%)
+f2f4  (8   ) N:     305 (+ 0) (P:  0.31%)
+d1f3  (7   ) N:     316 (+ 0) (P:  0.32%)
+d2d3  (6   ) N:     862 (+ 0) (P:  0.86%)
+d2d4  (5   ) N:    2679 (+ 0) (P:  2.68%)
+d1h5  (4   ) N:    2714 (+ 0) (P:  2.71%)
+b1c3  (3   ) N:    7203 (+ 0) (P:  7.20%)
+f1c4  (2   ) N:   14103 (+ 0) (P: 14.10%)
+g1f3  (1   ) N:   70827 (+ 0) (P: 70.83%)
+node  (  1) N:  100000 (+ 0) (P:  0.00%)
+toby others 0.0069 19
+Toby (provisional): Nf3 70.8% Bc4 14.1% Nc3 7.2% Qh5 2.7% d4 2.7% d3 0.9%
+f2f4  (8   ) N:     287 (+ 0) (P:  0.31%)
+d1f3  (7   ) N:     291 (+ 0) (P:  0.32%)
+d2d3  (6   ) N:     835 (+ 0) (P:  0.86%)
+d1h5  (5   ) N:    2540 (+ 0) (P:  2.71%)
+d2d4  (4   ) N:    2593 (+ 0) (P:  2.68%)
+b1c3  (3   ) N:    7047 (+ 0) (P:  7.20%)
+f1c4  (2   ) N:   13767 (+ 0) (P: 14.10%)
+g1f3  (1   ) N:   71718 (+ 0) (P: 70.83%)
+node  (  1) N:  100000 (+ 0) (P:  0.00%)
+toby others 0.0092 21
+Toby: Nf3 71.7% Bc4 13.8% Nc3 7.0% d4 2.6% Qh5 2.5% d3 0.8%
+```
+
+Ces lignes servent à `test_toby_lecture_probabilites`
+(`tests/unit/test_toby.py`).
+
+### Seuils de `!?` recalés sur Toby 2.0
+
+`P_err` (somme des probabilités de Toby des coups perdant au moins 0,20 d'ES,
+définition de SPEC-004), sur les 1 200 positions : médiane 0,000, p75 0,016,
+p90 0,106, p95 0,206, p99 0,517 ; sur les compliquées : médiane 0,034,
+p75 0,150, p90 0,366, p95 0,517. Part des positions au-dessus d'un seuil :
+≥ 0,10 : 10,1 % ; ≥ 0,20 : 5,2 % ; ≥ 0,25 : 4,1 % ; ≥ 0,30 : 3,5 % ;
+≥ 0,40 : 1,9 %.
+
+- La valeur de départ **0,10** (Toby 1.0 : 4,2 % des positions) sélectionnerait
+  10,1 % des positions avec Toby 2.0, soit plus du double. Pour retrouver la
+  sélectivité de Maia2 à 0,40 (3,8 %) : **`P_err` ≥ 0,25** (4,1 %).
+- Avec la définition de `bin/nags.py` (CAI-004 : coups perdant de 0,10 à
+  moins de 0,30 d'ES), le seuil actuel de 0,40 retient 4,8 % des positions
+  (≥ 0,45 : 3,5 %) : il reste adapté et n'est pas modifié ici.
+- `ΔP_err` (0,25 dans `bin/nags.py`) et le filtre de plausibilité de 0,30 :
+  non mesurés. Leur application dans le code reste à CAI-004.
 
 ## Conclusion
 

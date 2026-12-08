@@ -29,6 +29,7 @@ from .nags import (
     passes_p_err_thresholds,
     reply_es,
 )
+from .questions import Question
 from .toby import TobyEngine
 from .utils import (
     classify_epd,
@@ -38,6 +39,7 @@ from .utils import (
     get_es,
     get_nag_advantage,
 )
+
 
 @beartype
 def classify_opening(game: Game, eco_path: Path) -> GameNode:
@@ -790,6 +792,8 @@ def process_game(
     deep_comments: int = 0,
     cache_dir: Path | None = None,
     batch_out: list[llm_comments.PendingGame] | None = None,
+    questions: list[Question] | None = None,
+    source_pgn: str | None = None,
 ) -> Game:
     """Iterate through a game from the last theoretical move to the end.
     For each move, detect if it is a critical one.
@@ -822,15 +826,28 @@ def process_game(
         batch_out (list, optional): If given, the LLM request is appended here
             instead of being sent (Batch API); the caller applies the answer
             with `llm_comments.finish_pending`.
+        questions (list, optional): Player's questions (see
+            `questions.read_questions`). Each one is always a commented moment,
+            even with ``deep_comments`` at 0.
+        source_pgn (str, optional): The player's PGN with its comments and
+            variations, hashed for the cache key. Defaults to ``str(game)``.
 
     Returns:
         Game: The annotated game.
     """
-    deep = comment and deep_comments > 0
-    key = llm_comments.cache_key(str(game), deep_comments, player_color, openai_model)
+    questions = questions or []
+    deep = comment and (deep_comments > 0 or bool(questions))
+    key = llm_comments.cache_key(
+        source_pgn if source_pgn is not None else str(game),
+        deep_comments,
+        player_color,
+        openai_model,
+    )
     cache_path = cache_dir / f"{key}.json" if deep and cache_dir is not None else None
     cached = llm_comments.load_cache(cache_path)
-    opening_node = classify_opening(game, config_path / "lichess_eco.parquet")
+    opening_node = _reach_questions(
+        classify_opening(game, config_path / "lichess_eco.parquet"), questions
+    )
     df_game = extract_game_data(opening_node)
     df_game = get_move_probs(df_game, toby)
     df_game = evaluate_game(df_game, engine_path=engine_path, workers=n_workers)
@@ -862,6 +879,7 @@ def process_game(
             color=player_color,
             k=deep_comments if deep else MOMENTS_K,
             annotated=annotated,
+            questions=questions,
         )
     if moments_out is not None:
         moments_out.extend(dossiers)
@@ -887,6 +905,21 @@ def process_game(
     return commented_game
 
 
+def _reach_questions(opening_node: GameNode, questions: list[Question]) -> GameNode:
+    """Remonte le début de l'analyse jusqu'au premier coup questionné.
+
+    Deux lignes d'analyse précèdent toute ligne annotée (`_build_analysis_columns`) :
+    le départ est donc le coup qui précède d'un demi-coup le premier coup questionné.
+    """
+    if not questions:
+        return opening_node
+    start = max(min(q.ply for q in questions) - 1, 2)
+    node = opening_node
+    while node.ply() > start and node.parent is not None:
+        node = node.parent
+    return node
+
+
 def _deep_comment(
     game: Game,
     dossiers: list[dict[str, Any]],
@@ -902,14 +935,16 @@ def _deep_comment(
         body = llm_comments.build_request(game, dossiers, model, config_path)
         if batch_out is not None:
             batch_out.append(
-                llm_comments.PendingGame("partie", body, dossiers, cache_path)
+                llm_comments.PendingGame(
+                    "partie", body, dossiers, cache_path, model, config_path
+                )
             )
             return game
         label = f"{game.headers.get('White', '?')} - {game.headers.get('Black', '?')}"
         text = llm_comments.request_comments(client, body, label)
-        result = llm_comments.parse_response(text, dossiers)
-        if result is not None:
-            llm_comments.save_cache(cache_path, result)
+        result = llm_comments.complete_result(
+            client, game, text, dossiers, (model, config_path, cache_path)
+        )
     if result is not None:
         llm_comments.apply_comments(game, result)
     return game
