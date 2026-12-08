@@ -22,7 +22,7 @@ from openai import OpenAI
 _log = logging.getLogger(__name__)
 
 # À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.
-PROMPT_VERSION: str = "4"
+PROMPT_VERSION: str = "5"
 REFERENCE_FILE: str = "commentaire_reference.txt"
 THEMES: tuple[str, ...] = (
     "pion-isole",
@@ -38,6 +38,9 @@ THEMES: tuple[str, ...] = (
 )
 # Écart toléré entre une évaluation citée et celles du dossier (en pions).
 EVAL_TOLERANCE: float = 0.05
+# Bornes de citation d'un commentaire : lignes citées, demi-coups par ligne (CAI-008).
+LINES_MAX: int = 2
+LINE_PLIES_MAX: int = 6
 IDEE_CLE_MAX_WORDS: int = 12
 DEEP_COMMENTS_ENV: str = "CAISSAI_DEEP_COMMENTS"
 DEEP_COMMENTS_DEFAULT: int = 4
@@ -95,7 +98,7 @@ le plan ?), jamais un simple chiffre ;
 2. ce que demandait la position ;
 3. ce que le coup change, en pièces et en cases (pions, défenseurs, cases de retraite, \
 cases trouées) ;
-4. une ligne moteur citée, pour le coup joué ou l'alternative ;
+4. au plus une ligne citée, après l'argument qu'elle prouve ;
 5. une nuance honnête si l'écart est faible : « plus simple » ne veut pas dire \
 « bien meilleur ».
 Si le dossier contient une `question`, le joueur l'a posée sur ce coup : le \
@@ -116,6 +119,15 @@ ligne d'analyse comme la suite de la partie.
 Si le dossier contient un `coup_naturel`, expliquer ce qu'il néglige avant de dire ce \
 que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si \
 l'adversaire l'a jouée.
+
+L'argument d'abord. Le commentaire explique en mots d'échecs : pièces et cases, \
+structure de pions, plans de chaque camp, cases clés, coordination, roi. Une ligne \
+ne vient qu'après l'argument, comme preuve, et le commentaire dit ce qu'elle montre. \
+Une phrase qui se contente d'annoncer ou de paraphraser une ligne (« les lignes \
+illustrent… », « l'autre ligne confirme… ») est interdite. Au plus deux lignes citées \
+par commentaire, de six demi-coups au plus chacune : mieux vaut un coup clé (`9…Fh5`) \
+qu'une ligne entière. Ne jamais parler du moteur, de Stockfish ni des lignes données : \
+le lecteur lit un entraîneur.
 
 Règles strictes, vérifiées ensuite par un programme :
 - Les coups du dossier sont en notation française (R roi, D dame, T tour, F fou, \
@@ -400,6 +412,20 @@ def _text_problem(text: str, dossiers: list[dict[str, Any]]) -> str | None:
     return None
 
 
+def _warn_long_citations(item: dict[str, Any]) -> None:
+    """Avertit, sans rejeter, d'un commentaire qui cite trop ou trop long."""
+    lines = [
+        len(re.sub(_MARK, " ", m.group()).split())
+        for m in _SEQUENCE.finditer(str(item.get("commentaire", "")))
+    ]
+    if len(lines) > LINES_MAX:
+        _log.warning(
+            "Demi-coup %s : trop de lignes citées (%d)", item.get("ply"), len(lines)
+        )
+    if any(plies > LINE_PLIES_MAX for plies in lines):
+        _log.warning("Demi-coup %s : citation trop longue", item.get("ply"))
+
+
 def _moment_problem(item: dict[str, Any], dossier: dict[str, Any]) -> str | None:
     """Premier défaut d'un commentaire de moment, ou None s'il est valide."""
     if not item.get("commentaire"):
@@ -427,7 +453,9 @@ def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] 
     Un moment dont une ligne est illégale ou absente du dossier, dont une
     évaluation s'écarte de plus de `EVAL_TOLERANCE`, ou dont le commentaire est
     vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une
-    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés.
+    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés ; un
+    commentaire qui cite plus de `LINES_MAX` lignes, ou une ligne de plus de
+    `LINE_PLIES_MAX` demi-coups, est accepté avec un avertissement.
 
     Args:
         text: Texte JSON de la réponse.
@@ -461,6 +489,7 @@ def parse_response(text: str, dossiers: list[dict[str, Any]]) -> dict[str, Any] 
             )
             rejected.append({"ply": item["ply"], "defaut": problem})
             continue
+        _warn_long_citations(item)
         best = dossier["stockfish"]["lignes"][0]
         variante = best["pv"] if best["coup"] != dossier["coup_joue"] else None
         accepted.append(

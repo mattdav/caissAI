@@ -28,3 +28,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-04
 
 - CAI-007 : retour de recette R1 : `suite_de_la_partie` au dossier, défauts de forme non bloquants, question rejetée redemandée une fois, cache sans moment manquant, consigne plus concrète et deux exemples de référence (`PROMPT_VERSION` 4). Fusion de `main` (CAI-004) dans la branche.
+
+## 2026-12-08
+
+- CAI-008 : consigne « l'argument d'abord » (deux lignes citées au plus, six demi-coups au plus, jamais « le moteur »), avertissement non bloquant `trop de lignes citées` / `citation trop longue` dans `parse_response` (`PROMPT_VERSION` 5). SPEC-003 § Questions du joueur. Recettes R1 (`gpt-6-luna`) et R2 (modèle plus fort) à la charge de Matthieu.

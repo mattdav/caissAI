@@ -216,7 +216,18 @@ où sa compréhension décroche, ce qu'aucune sélection automatique ne devine.
   infirmée par un fait concret du dossier (pièce et case, structure, contrôle d'une case
   clé, menace, ligne moteur chiffrée), sans formule générale. Il est ajouté à la
   question, séparé par ` — `. Deux exemples de référence validés par un entraîneur
-  ouvrent le préfixe stable. `PROMPT_VERSION` 4.
+  ouvrent le préfixe stable. `PROMPT_VERSION` 5.
+- L'argument d'abord (CAI-008) : la consigne demande un commentaire argumenté en mots
+  d'échecs (pièces et cases, structure de pions, plans, cases clés, coordination, roi) ;
+  une ligne ne vient qu'après l'argument, comme preuve, et le commentaire dit ce qu'elle
+  montre. Une phrase qui annonce ou paraphrase une ligne est interdite, de même que parler
+  « du moteur », de Stockfish ou des lignes données. Au plus deux lignes citées par
+  commentaire (`LINES_MAX`), de six demi-coups au plus (`LINE_PLIES_MAX`) ; au plus une
+  ligne citée pour un moment sans question. `PROMPT_VERSION` 5 invalide le cache.
+- Contrôle non bloquant (CAI-008) : un commentaire qui cite plus de deux lignes, ou une
+  ligne de plus de six demi-coups, est accepté ; `parse_response` écrit un avertissement
+  (`trop de lignes citées` ou `citation trop longue`, avec le demi-coup du moment). Un
+  rejet ferait perdre la réponse.
 - Le dossier porte `suite_de_la_partie` : les `PV_PLIES` demi-coups réellement joués à
   partir du coup du moment inclus, rejouables depuis `fen`. Elle est citable ; `stockfish`,
   `ligne_jouee`, `coup_naturel` et `menace_si_passe` sont des analyses, jamais la partie.
