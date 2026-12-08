@@ -22,6 +22,7 @@ Do not manually edit the generated sections.
 
 ### Feat
 
+- NAG `!!` : la fuite d'une pièce en prise n'est plus un « coup tranquille » (`nags.en_prise`, `Brilliance.is_evasion`) ; sacrifice et coup trouvé tard inchangés (SPEC-003, CAI-009). Change les annotations produites.
 - questions du joueur : balise `Q:` en commentaire d'un coup, réponse du LLM sur ce coup (hors quota K), lignes du joueur (variantes) analysées et citables ; **changement de comportement : le PGN produit part de la partie du joueur et conserve ses commentaires, NAGs et variantes** ; une partie dont l'en-tête `Annotator` vaut `CaïssAI` est ignorée (CAI-007)
 - NAG `!?` (coup piégeux) fondé sur `P_err`, la somme des probabilités des réponses adverses perdantes, avec ses cinq conditions ; `!!` (coup brillant) fondé sur Stockfish seul (coup quasi unique, sacrifice, coup tranquille ou trouvé tard), sans probabilité Maia ni condition sur les prises et coups de pion ; le commentaire de `!?` et de `!!` affiche les nouveaux chiffres (SPEC-003, CAI-004). Change les annotations produites.
 - `get_move_probs` ajoute la colonne `move_probs` (distribution complète de Maia2) (CAI-004)

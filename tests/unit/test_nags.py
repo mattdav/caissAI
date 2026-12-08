@@ -22,6 +22,7 @@ from caissAI.bin.nags import (
     Replies,
     Trap,
     brilliance_facts,
+    en_prise,
     losing_replies,
     p_err,
     passes_p_err_thresholds,
@@ -294,6 +295,46 @@ def test_brilliant_position_sauvee() -> None:
 
 def test_brilliant_coup_loin_du_meilleur() -> None:
     assert not nags.is_brilliant(0.75, 0.70, Brilliance(0.75, 0.40, True, True, True))
+
+
+_FOU_A4 = "r1bqk2r/2p1bppp/p1np1n2/1p2p3/B3P3/5N1P/PPPP1PP1/RNBQR1K1 w kq - 0 8"
+_PION_F2 = "2rr2k1/p3qppp/1p6/3pn3/3N2n1/P1N1P3/1P2QPPP/3R1RK1 w - - 6 22"
+_CAVALIER_E5 = "4r1k1/5pb1/p2p2pp/1q1Pn3/B7/7P/5PP1/2BQR1K1 b - - 0 33"
+
+
+def _facts(fen: str, played: str, alternative: str) -> Brilliance:
+    engine = _lines_engine([(played, 300), (alternative, -100)])
+    brilliance = brilliance_facts(
+        Board(fen), Move.from_uci(played), Move.from_uci(played), engine, _ELO
+    )
+    assert brilliance is not None
+    return brilliance
+
+
+def test_en_prise_fou_attaque_par_pion() -> None:
+    assert en_prise(Board(_FOU_A4), chess.A4)
+
+
+def test_en_prise_pion_defendu() -> None:
+    assert not en_prise(Board(_PION_F2), chess.F2)
+
+
+def test_fuite_pas_tranquille() -> None:
+    # 8.Fb3 : le fou attaqué par b5 se replie, alors que des prises existent.
+    brilliance = _facts(_FOU_A4, "a4b3", "a4c2")
+    assert not brilliance.is_quiet
+    assert brilliance.is_evasion
+
+
+def test_tranquille_hors_fuite() -> None:
+    # 22.f4 : le pion f2 est défendu, le coup reste tranquille.
+    brilliance = _facts(_PION_F2, "f2f4", "e2d1")
+    assert brilliance.is_quiet
+    assert not brilliance.is_evasion
+
+
+def test_sacrifice_inchange() -> None:
+    assert _facts(_CAVALIER_E5, "e5f3", "b5b2").is_sacrifice
 
 
 def test_sacrifice_echange_statique_perdant() -> None:

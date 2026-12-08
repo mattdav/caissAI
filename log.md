@@ -28,3 +28,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-04
 
 - CAI-007 : retour de recette R1 : `suite_de_la_partie` au dossier, défauts de forme non bloquants, question rejetée redemandée une fois, cache sans moment manquant, consigne plus concrète et deux exemples de référence (`PROMPT_VERSION` 4). Fusion de `main` (CAI-004) dans la branche.
+
+## 2026-12-08
+
+- CAI-009 : `!!` — la fuite d'une pièce en prise n'est plus un coup tranquille (`nags.en_prise`, `Brilliance.is_evasion`), SPEC-003 mise à jour. Change les annotations produites.
