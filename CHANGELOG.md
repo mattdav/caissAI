@@ -22,6 +22,7 @@ Do not manually edit the generated sections.
 
 ### Feat
 
+- cache disque des moteurs (`--no-engine-cache`), durées par étape et tokens LLM journalisés, Toby appelé après le meilleur coup seulement si le coup joué passe les seuils de `P_err`, `reply_es` limité aux réponses de Toby plus la meilleure réponse de Stockfish (SPEC-004, CAI-011). Change les annotations produites (à la marge).
 - Toby 2.0 (moteur UCI, processus séparé) remplace Maia2 pour `move_probs`, `likeliest_move`, `likeliest_move_proba` et `played_move_proba` ; un coup absent de sa sortie vaut 0 ; réglages `CAISSAI_TOBY_PATH` (obligatoire hors `--list`), `CAISSAI_RATING_SOURCE` (défaut FIDE), `CAISSAI_TIME_CONTROL` (défaut Classical, remplacé par l'en-tête PGN `TimeControl` quand il est lisible) ; Maia2 et `CAISSAI_MAIA2_DIR` supprimés (CAI-002)
 - NAG `!!` : la fuite d'une pièce en prise n'est plus un « coup tranquille » (`nags.en_prise`, `Brilliance.is_evasion`) ; sacrifice et coup trouvé tard inchangés (SPEC-003, CAI-009). Change les annotations produites.
 - commentaires qualitatifs : la consigne demande l'argument d'abord (une ligne n'est qu'une preuve, deux au plus, six demi-coups au plus, jamais « le moteur »), avertissement non bloquant `trop de lignes citées` / `citation trop longue`, `PROMPT_VERSION` 5 (SPEC-003, CAI-008)

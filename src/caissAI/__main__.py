@@ -12,6 +12,7 @@ from dotenv import find_dotenv, load_dotenv
 from openai import OpenAI
 
 from caissAI.bin.annotator import comment_game_from_input_dir, comment_games_from_file
+from caissAI.bin.engine_cache import open_engine_cache
 from caissAI.bin.llm_comments import resolve_deep_comments
 from caissAI.bin.paths import (
     resolve_data_dir,
@@ -144,6 +145,14 @@ def main() -> None:  # pragma: no cover
         ),
     )
     parser.add_argument(
+        "--no-engine-cache",
+        action="store_true",
+        help=(
+            "Ignore le cache disque des analyses de Toby et de Stockfish "
+            "(<CAISSAI_DATA_DIR>/cache/engines/) : ni lecture, ni écriture."
+        ),
+    )
+    parser.add_argument(
         "--workers",
         metavar="N",
         type=int,
@@ -220,7 +229,10 @@ def main() -> None:  # pragma: no cover
     rating_source = os.environ.get("CAISSAI_RATING_SOURCE", DEFAULT_RATING_SOURCE)
     time_control = os.environ.get("CAISSAI_TIME_CONTROL", DEFAULT_TIME_CONTROL)
     logger.info("Toby : %s (%s, %s)", toby_path_str, rating_source, time_control)
-    with TobyEngine.launch(toby_path_str, rating_source, time_control) as toby:
+    engine_cache = open_engine_cache(args.no_engine_cache)
+    with TobyEngine.launch(
+        toby_path_str, rating_source, time_control, engine_cache
+    ) as toby:
         # ── Mode --pgn (ou CAISSAI_PGN) ──────────────────────────────────────────
         if pgn_path is not None:
             if not pgn_path.is_file():
@@ -243,6 +255,7 @@ def main() -> None:  # pragma: no cover
                 moments_json=moments_json,
                 deep_comments=deep_comments,
                 batch=args.batch,
+                engine_cache=engine_cache,
             )
 
         # ── Mode classique input/output ────────────────────────────────────────
@@ -262,6 +275,7 @@ def main() -> None:  # pragma: no cover
                 moments_json=moments_json,
                 deep_comments=deep_comments,
                 batch=args.batch,
+                engine_cache=engine_cache,
             )
 
 
