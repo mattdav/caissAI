@@ -3,6 +3,7 @@
 import io
 import json
 import re
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
@@ -366,3 +367,74 @@ def test_cache_sans_rejet(tmp_path: Path, data_dir: Path) -> None:
     assert len(llm.bodies) == 2  # le moment est redemandé, pas servi par le cache
     assert pgn.count("Que change ce coup ?") == 4
     assert len(list((data_dir / "cache").glob("*.json"))) == 1
+
+
+def _citation(dossier: dict[str, Any], plies: int) -> str:
+    """Premiers `plies` demi-coups réellement joués du moment, numérotés."""
+    board = chess.Board(dossier["fen"])
+    sans = dossier["suite_de_la_partie"][:plies]
+    parts = []
+    for i, san in enumerate(sans):
+        offset = i + (board.turn == chess.BLACK)
+        number = board.fullmove_number + offset // 2
+        black = offset % 2 == 1
+        if i == 0 and black:
+            parts.append(f"{number}…{san}")
+        elif black:
+            parts.append(san)
+        else:
+            parts.append(f"{number}.{san}")
+    return " ".join(parts)
+
+
+def test_consigne_argument_d_abord() -> None:
+    style = llm_comments._STYLE
+    assert "L'argument d'abord" in style
+    assert "Au plus deux lignes citées" in style
+    assert "six demi-coups au plus" in style
+    assert "Ne jamais parler du moteur" in style
+    assert llm_comments.LINES_MAX == 2
+    assert llm_comments.LINE_PLIES_MAX == 6
+
+
+def _cite(tmp_path: Path, data_dir: Path, plies: list[int]) -> tuple[str, str]:
+    """Annote avec un commentaire citant une ligne par élément de `plies`.
+
+    Returns:
+        Le PGN produit et le commentaire cité du moment du demi-coup 13.
+    """
+    probe = _Llm()
+    _annotate(tmp_path, probe, "probe.pgn")
+    dossier = next(d for d in _dossiers(probe.bodies[0]) if d["demi_coup"] == 13)
+    shutil.rmtree(data_dir / "cache")  # la sonde a mis la réponse en cache
+    cites = " puis ".join(f"`{_citation(dossier, n)}`" for n in plies)
+    commentaire = f"Le Fc5 gêne : {cites}."
+
+    def edit(i: int, item: dict[str, Any]) -> dict[str, Any]:
+        if item["ply"] == 13:
+            item["commentaire"] = commentaire
+        return item
+
+    return _annotate(tmp_path, _Llm(edit), "cite.pgn"), commentaire
+
+
+def test_trop_de_lignes_avertit(
+    tmp_path: Path, data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    pgn, commentaire = _cite(tmp_path, data_dir, [2, 2, 2])
+    assert commentaire in pgn
+    assert "trop de lignes citées" in caplog.text
+    assert "citation trop longue" not in caplog.text
+
+
+def test_ligne_longue_avertit(
+    tmp_path: Path, data_dir: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    pgn, commentaire = _cite(tmp_path, data_dir, [8])
+    assert commentaire in pgn
+    assert "citation trop longue" in caplog.text
+    assert "trop de lignes citées" not in caplog.text
+
+
+def test_prompt_version_incrementee() -> None:
+    assert llm_comments.PROMPT_VERSION != "4"

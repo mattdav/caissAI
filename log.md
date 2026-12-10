@@ -36,3 +36,4 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-08
 
 - CAI-009 : `!!` — la fuite d'une pièce en prise n'est plus un coup tranquille (`nags.en_prise`, `Brilliance.is_evasion`), SPEC-003 mise à jour. Change les annotations produites.
+- CAI-008 : consigne « l'argument d'abord » (deux lignes citées au plus, six demi-coups au plus, jamais « le moteur »), avertissement non bloquant `trop de lignes citées` / `citation trop longue` dans `parse_response` (`PROMPT_VERSION` 5). SPEC-003 § Questions du joueur. Recettes R1 (`gpt-6-luna`) et R2 (modèle plus fort) à la charge de Matthieu.
