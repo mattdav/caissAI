@@ -16,7 +16,7 @@ import threading
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 import chess
 import chess.engine
@@ -25,8 +25,6 @@ from beartype import beartype
 from .paths import resolve_data_dir
 
 _log = logging.getLogger(__name__)
-
-T = TypeVar("T")
 
 _COUNTS: Counter[str] = Counter()
 _LOCK = threading.Lock()
@@ -154,7 +152,7 @@ class EngineCache:
 
 
 @beartype
-def memoized(
+def memoized[T](
     cache: EngineCache | None,
     kind: str,
     key: dict[str, Any],
