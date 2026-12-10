@@ -370,8 +370,13 @@ def test_candidat_piege_evalue_apres_le_meilleur_coup() -> None:
     others = [m.uci() for m in after_played.legal_moves if m.uci() != first]
     played_probs = {first: 0.1, **{m: 0.9 / len(others) for m in others}}
 
-    def analyse(board: Board, limit: Any, multipv: int | None = None) -> Any:
-        legal = list(board.legal_moves)
+    def analyse(
+        board: Board,
+        limit: Any,
+        multipv: int | None = None,
+        root_moves: list[Move] | None = None,
+    ) -> Any:
+        legal = [m for m in board.legal_moves if root_moves is None or m in root_moves]
         return [
             {"pv": [m], "score": PovScore(Cp(0 if i == 0 else -200), board.turn)}
             for i, m in enumerate(legal[:multipv])

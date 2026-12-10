@@ -34,6 +34,7 @@ uv run caissAI --pgn "parties.pgn" --no-comment
 uv run caissAI --pgn "parties.pgn" --games 3 --moments-json moments.json
 uv run caissAI --pgn "parties.pgn" --deep-comments 3   # 0 = résumé seul
 uv run caissAI --pgn "parties.pgn" --batch               # API Batch
+uv run caissAI --pgn "parties.pgn" --no-engine-cache    # ni lecture ni écriture du cache des moteurs
 ```
 
 Sans `--pgn` (ni `CAISSAI_PGN`) : mode classique, traite tous les PGN de
@@ -52,6 +53,8 @@ src/caissAI/
 ├── bin/
 │   ├── annotator.py         # Orchestration haut niveau (les 2 modes d'exécution)
 │   ├── game_analyzer.py     # Pipeline d'analyse (process_game et sous-fonctions)
+│   ├── engine_cache.py      # Cache disque des moteurs (<CAISSAI_DATA_DIR>/cache/engines/) et compteurs d'appels
+│   ├── durees.py            # Durées par étape de process_game (INFO)
 │   ├── nags.py              # Critères `!?` (P_err) et `!!` (Stockfish seul), seuils nommés
 │   ├── llm_comments.py      # Commentaires qualitatifs : requête, vérification, cache, Batch
 │   ├── moments.py           # Moments clés (score, sélection, dossiers de faits)
@@ -162,6 +165,18 @@ complète de Toby ; un coup absent vaut 0) doit être conservée par `get_move_p
 - Limite `nodes=1` + `multipv=500` : une limite de temps couperait la sortie
   au bloc provisoire. `launch` porte le délai de commande à `ENGINE_TIMEOUT_SECONDS`
   (Toby charge son réseau en ~10 s avant le premier `readyok`).
+
+### `bin/engine_cache.py` et `bin/durees.py`
+
+- `EngineCache(root)` — un JSON par entrée, écriture atomique (fichier temporaire puis
+  `os.replace`), fichier illisible ou clé différente = défaut de cache. `memoized` l'applique ;
+  `open_engine_cache(disabled)` vise `resolve_data_dir()/cache/engines` (`--no-engine-cache` : `None`).
+  Clé Toby : FEN, White/Black Rating, Rating Source, Time Control, `id name`. Clé Stockfish
+  (`evaluate_position`, `reply_es`, `brilliance_facts`) : FEN, paramètres, identité du moteur.
+- `analyse(engine, board, limit, **kw)` compte les appels ; `GameTimer.step(nom)` journalise
+  durée et appels par étape, `summary()` la synthèse de la partie.
+- `reply_es` : `multipv=1` pour la meilleure réponse, puis `searchmoves` limité aux réponses de Toby.
+  Toby n'est appelé après le meilleur coup que si le coup joué passe `passes_p_err_thresholds`.
 
 ### `bin/utils.py`
 

@@ -515,3 +515,54 @@ p75 0,005, p90 0,031, p95 0,077, p99 0,279 ; sur les compliquées : médiane
 - [ ] La Conclusion dit « prémisse confirmée » ou « prémisse infirmée » et le
   coût par partie.
 - [ ] Aucun fichier de `src`, `tests`, `pyproject.toml` ni `uv.lock` n'a changé.
+
+## Durée d'exécution (CAI-011)
+
+Parties 315 (Daviaud - Talbot) et 316 (Darrigan - Daviaud) de `mes parties.pgn`,
+Toby 2.0 et Stockfish 19 du poste de mesure, 4 workers, `--no-comment`. L'en-tête
+`Annotator "CaïssAI"` de ces deux parties a été retiré de la copie mesurée, sinon
+elles sont ignorées. Les durées sont celles de `process_game`, en secondes.
+
+### Mesure avant (`main`, sans modification)
+
+| Étape | Partie 315 | Partie 316 | Total |
+| --- | --- | --- | --- |
+| ouverture | 0,7 | 0,6 | 1,3 |
+| `get_move_probs` (Toby, 60 + 66 appels) | 110,6 | 146,1 | 256,7 |
+| `evaluate_game` (Stockfish, 249 + 282 analyses) | 58,8 | 75,4 | 134,2 |
+| `evaluate_candidates` (Toby 16 + 28 appels, Stockfish 55 + 70 analyses) | 192,9 | 630,5 | 823,3 |
+| **Partie** | 363,0 | 852,8 | **1 215,8** |
+
+`evaluate_candidates` représente 68 % du temps.
+
+### Mesure après (première exécution, cache vide)
+
+Même commande par le CLI, cache des moteurs vide : 544 s de bout en bout
+(−55 % ; 1 217 s avant).
+
+| Étape | Partie 315 | Partie 316 | Total |
+| --- | --- | --- | --- |
+| ouverture | 1,1 | 0,6 | 1,7 |
+| `get_move_probs` (Toby, 60 + 66 appels) | 104,5 | 144,9 | 249,4 |
+| `evaluate_game` (Stockfish, 249 + 282 analyses) | 77,8 | 69,6 | 147,4 |
+| `evaluate_candidates` (Toby 0 appel, Stockfish 72 + 87 analyses) | 41,8 | 99,8 | 141,6 |
+| **Partie** | 225,2 | 315,0 | **540,2** |
+
+Aucun des 44 appels Toby de `evaluate_candidates` n'était nécessaire : aucun coup
+joué ne passait les seuils de `P_err`.
+
+### Mesure après (relance, cache plein)
+
+31 s de bout en bout. Toby : 0 appel (60 + 66 réponses lues dans le cache). Stockfish :
+0 analyse (94 + 83 positions et 55 + 63 candidats lus dans le cache). Les 31 s restantes
+sont le lancement des moteurs, la lecture des fichiers et l'écriture du PGN.
+
+### Annotations
+
+- Première exécution et relance : NAGs identiques, coup par coup (vérifié sur les PGN produits).
+- Avant et après : partie 315 identique ; partie 316 identique, sauf un `?!` de plus au
+  coup 30 après les modifications. Les causes possibles sont la limitation de `reply_es`
+  aux réponses de Toby (changement voulu, signalé dans `CHANGELOG.md` et `log.md`) et la
+  profondeur de `get_position_depth`, fondée sur des analyses limitées en temps, donc non
+  déterministe d'une exécution à l'autre ; la mesure ne les sépare pas.
+- Les NAGs ne varient plus d'une relance à l'autre une fois le cache rempli.
