@@ -81,10 +81,13 @@ class Brilliance:
     es_alternative: float
     #: L'échange statique sur la case d'arrivée est perdant.
     is_sacrifice: bool
-    #: Ni prise ni échec, alors que des prises ou échecs existent.
+    #: Ni prise ni échec, ni fuite d'une pièce en prise, alors que des prises
+    #: ou échecs existent.
     is_quiet: bool
     #: Le coup n'est pas en tête de l'analyse rapide.
     found_late: bool
+    #: La pièce jouée était en prise sur sa case de départ.
+    is_evasion: bool = False
 
 
 @beartype
@@ -216,6 +219,38 @@ def static_exchange(board: Board, move: Move) -> int:
 
 
 @beartype
+def en_prise(board: Board, square: int) -> bool:
+    """Indique si la pièce du camp au trait sur `square` est en prise.
+
+    Elle l'est si l'adversaire, à son tour de jouer, a une prise sur cette case
+    dont l'échange statique lui est favorable. Un joueur en échec n'a pas de
+    prise adverse à examiner : le résultat est False.
+
+    Args:
+        board: Position où le joueur à qui appartient la pièce est au trait.
+        square: Case de la pièce.
+
+    Returns:
+        bool: True si l'adversaire gagne du matériel en prenant la pièce.
+
+    Examples:
+        >>> en_prise(chess.Board("4k3/8/8/8/1p6/8/B7/4K3 w - - 0 1"), chess.A2)
+        False
+        >>> en_prise(chess.Board("4k3/8/8/8/p7/1B6/8/4K3 w - - 0 1"), chess.B3)
+        True
+    """
+    piece = board.piece_at(square)
+    if piece is None or piece.color != board.turn or board.is_check():
+        return False
+    opponent_turn = board.copy(stack=False)
+    opponent_turn.push(Move.null())
+    return any(
+        move.to_square == square and static_exchange(opponent_turn, move) > 0
+        for move in opponent_turn.legal_moves
+    )
+
+
+@beartype
 def _best_recapture(board: Board, square: int) -> int:
     """Meilleur gain du camp au trait en reprenant sur `square` (0 s'il passe)."""
     recaptures = [m for m in board.legal_moves if m.to_square == square]
@@ -301,12 +336,15 @@ def brilliance_facts(
     forcing_exists = any(
         board_before.is_capture(m) or board_before.gives_check(m) for m in legal
     )
+    is_evasion = en_prise(board_before, move.from_square)
     return Brilliance(
         es_best=lines[0][1],
         es_alternative=max(alternatives),
         is_sacrifice=static_exchange(board_before, move) < 0,
         is_quiet=forcing_exists
         and not board_before.is_capture(move)
-        and not board_before.gives_check(move),
+        and not board_before.gives_check(move)
+        and not is_evasion,
         found_late=move != quick_best_move,
+        is_evasion=is_evasion,
     )

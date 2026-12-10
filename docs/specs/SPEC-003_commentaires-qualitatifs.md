@@ -297,6 +297,11 @@ Définition retenue : un coup très bon et particulièrement difficile à voir o
      alors que des prises ou échecs existent ; coup trouvé tard par le moteur (absent
      en tête de l'analyse rapide à 0,3 s que `get_position_depth` fait déjà, donc
      gratuit).
+- La fuite d'une pièce en prise n'est pas un coup tranquille (CAI-009, 2026-12-08) :
+  une pièce est en prise si l'adversaire peut la prendre avec un échange statique
+  qui lui est favorable ; si la pièce jouée l'était sur sa case de départ
+  (`is_evasion`), le coup n'est plus « tranquille ». Sacrifice et coup trouvé tard
+  sont inchangés. Le critère humain sera réévalué après CAI-002 (Toby).
 - Le sacrifice se mesure par l'échange statique sur la case d'arrivée du coup
   (CAI-004, 2026-11-26) : bilan matériel négatif du joueur.
 - Cette règle remplace la condition actuelle `is_zeroing` (prise ou coup de pion),

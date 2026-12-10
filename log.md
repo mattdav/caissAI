@@ -32,3 +32,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-07
 
 - CAI-002 : Toby 2.0 remplace Maia2 (`bin/toby.py`, `CAISSAI_TOBY_PATH`, `CAISSAI_RATING_SOURCE`, `CAISSAI_TIME_CONTROL`), SPEC-002 passée en `superseded` (remplacée par SPEC-004), mesures M1–M4 refaites avec Toby 2.0 et Stockfish 19 dans SPEC-004. Change les probabilités humaines, donc les annotations `!?`.
+
+## 2026-12-08
+
+- CAI-009 : `!!` — la fuite d'une pièce en prise n'est plus un coup tranquille (`nags.en_prise`, `Brilliance.is_evasion`), SPEC-003 mise à jour. Change les annotations produites.
