@@ -130,7 +130,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">Replies</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Réponses adverses après un coup.&quot;&quot;&quot;</span>
 
-    <span class="c1">#: Distribution Maia ``{coup UCI: probabilité}`` de l&#39;adversaire.</span>
+    <span class="c1">#: Distribution Toby ``{coup UCI: probabilité}`` de l&#39;adversaire.</span>
     <span class="n">probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
     <span class="c1">#: ES de l&#39;adversaire après chacune de ses réponses légales ``{coup UCI: ES}``.</span>
     <span class="n">es</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span></div>
@@ -160,10 +160,13 @@
     <span class="n">es_alternative</span><span class="p">:</span> <span class="nb">float</span>
     <span class="c1">#: L&#39;échange statique sur la case d&#39;arrivée est perdant.</span>
     <span class="n">is_sacrifice</span><span class="p">:</span> <span class="nb">bool</span>
-    <span class="c1">#: Ni prise ni échec, alors que des prises ou échecs existent.</span>
+    <span class="c1">#: Ni prise ni échec, ni fuite d&#39;une pièce en prise, alors que des prises</span>
+    <span class="c1">#: ou échecs existent.</span>
     <span class="n">is_quiet</span><span class="p">:</span> <span class="nb">bool</span>
     <span class="c1">#: Le coup n&#39;est pas en tête de l&#39;analyse rapide.</span>
-    <span class="n">found_late</span><span class="p">:</span> <span class="nb">bool</span></div>
+    <span class="n">found_late</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="c1">#: La pièce jouée était en prise sur sa case de départ.</span>
+    <span class="n">is_evasion</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span></div>
 
 
 
@@ -202,7 +205,7 @@
 <span class="sd">        replies: Réponses adverses d&#39;une position.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        float: Somme des probabilités Maia des réponses perdantes plausibles.</span>
+<span class="sd">        float: Somme des probabilités Toby des réponses perdantes plausibles.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">losing</span> <span class="o">=</span> <span class="n">losing_replies</span><span class="p">(</span><span class="n">replies</span><span class="p">)</span>
     <span class="k">return</span> <span class="nb">sum</span><span class="p">((</span><span class="n">prob</span> <span class="k">for</span> <span class="n">move</span><span class="p">,</span> <span class="n">prob</span> <span class="ow">in</span> <span class="n">replies</span><span class="o">.</span><span class="n">probs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">move</span> <span class="ow">in</span> <span class="n">losing</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">)</span></div>
@@ -262,7 +265,7 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">is_brilliant</span><span class="p">(</span>
     <span class="n">es_before_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!!` : le coup brillant, sans aucune probabilité Maia.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!!` : le coup brillant, sans aucune probabilité Toby.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        es_before_move: ES du meilleur coup avant le coup, pour le joueur.</span>
@@ -310,6 +313,41 @@
     <span class="n">after</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="n">after</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">gain</span> <span class="o">-</span> <span class="n">_best_recapture</span><span class="p">(</span><span class="n">after</span><span class="p">,</span> <span class="n">move</span><span class="o">.</span><span class="n">to_square</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="en_prise">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.en_prise">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">en_prise</span><span class="p">(</span><span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">square</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Indique si la pièce du camp au trait sur `square` est en prise.</span>
+
+<span class="sd">    Elle l&#39;est si l&#39;adversaire, à son tour de jouer, a une prise sur cette case</span>
+<span class="sd">    dont l&#39;échange statique lui est favorable. Un joueur en échec n&#39;a pas de</span>
+<span class="sd">    prise adverse à examiner : le résultat est False.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        board: Position où le joueur à qui appartient la pièce est au trait.</span>
+<span class="sd">        square: Case de la pièce.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        bool: True si l&#39;adversaire gagne du matériel en prenant la pièce.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; en_prise(chess.Board(&quot;4k3/8/8/8/1p6/8/B7/4K3 w - - 0 1&quot;), chess.A2)</span>
+<span class="sd">        False</span>
+<span class="sd">        &gt;&gt;&gt; en_prise(chess.Board(&quot;4k3/8/8/8/p7/1B6/8/4K3 w - - 0 1&quot;), chess.B3)</span>
+<span class="sd">        True</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">piece</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">piece_at</span><span class="p">(</span><span class="n">square</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">piece</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">piece</span><span class="o">.</span><span class="n">color</span> <span class="o">!=</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span> <span class="ow">or</span> <span class="n">board</span><span class="o">.</span><span class="n">is_check</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="n">opponent_turn</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">opponent_turn</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">Move</span><span class="o">.</span><span class="n">null</span><span class="p">())</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span>
+        <span class="n">move</span><span class="o">.</span><span class="n">to_square</span> <span class="o">==</span> <span class="n">square</span> <span class="ow">and</span> <span class="n">static_exchange</span><span class="p">(</span><span class="n">opponent_turn</span><span class="p">,</span> <span class="n">move</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">move</span> <span class="ow">in</span> <span class="n">opponent_turn</span><span class="o">.</span><span class="n">legal_moves</span>
+    <span class="p">)</span></div>
 
 
 
@@ -404,14 +442,17 @@
     <span class="n">forcing_exists</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
         <span class="n">board_before</span><span class="o">.</span><span class="n">is_capture</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="ow">or</span> <span class="n">board_before</span><span class="o">.</span><span class="n">gives_check</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">legal</span>
     <span class="p">)</span>
+    <span class="n">is_evasion</span> <span class="o">=</span> <span class="n">en_prise</span><span class="p">(</span><span class="n">board_before</span><span class="p">,</span> <span class="n">move</span><span class="o">.</span><span class="n">from_square</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Brilliance</span><span class="p">(</span>
         <span class="n">es_best</span><span class="o">=</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span>
         <span class="n">es_alternative</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="n">alternatives</span><span class="p">),</span>
         <span class="n">is_sacrifice</span><span class="o">=</span><span class="n">static_exchange</span><span class="p">(</span><span class="n">board_before</span><span class="p">,</span> <span class="n">move</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">,</span>
         <span class="n">is_quiet</span><span class="o">=</span><span class="n">forcing_exists</span>
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">board_before</span><span class="o">.</span><span class="n">is_capture</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="ow">not</span> <span class="n">board_before</span><span class="o">.</span><span class="n">gives_check</span><span class="p">(</span><span class="n">move</span><span class="p">),</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">board_before</span><span class="o">.</span><span class="n">gives_check</span><span class="p">(</span><span class="n">move</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_evasion</span><span class="p">,</span>
         <span class="n">found_late</span><span class="o">=</span><span class="n">move</span> <span class="o">!=</span> <span class="n">quick_best_move</span><span class="p">,</span>
+        <span class="n">is_evasion</span><span class="o">=</span><span class="n">is_evasion</span><span class="p">,</span>
     <span class="p">)</span></div>
 
 </pre></div>

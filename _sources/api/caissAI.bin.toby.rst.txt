@@ -1,0 +1,7 @@
+caissAI.bin.toby module
+=======================
+
+.. automodule:: caissAI.bin.toby
+   :members:
+   :show-inheritance:
+   :undoc-members:

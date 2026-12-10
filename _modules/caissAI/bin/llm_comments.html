@@ -93,7 +93,7 @@
 <span class="n">_log</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1"># À incrémenter à chaque changement du prompt ou du schéma : invalide le cache.</span>
-<span class="n">PROMPT_VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;4&quot;</span>
+<span class="n">PROMPT_VERSION</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;5&quot;</span>
 <span class="n">REFERENCE_FILE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;commentaire_reference.txt&quot;</span>
 <span class="n">THEMES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
     <span class="s2">&quot;pion-isole&quot;</span><span class="p">,</span>
@@ -109,6 +109,9 @@
 <span class="p">)</span>
 <span class="c1"># Écart toléré entre une évaluation citée et celles du dossier (en pions).</span>
 <span class="n">EVAL_TOLERANCE</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="c1"># Bornes de citation d&#39;un commentaire : lignes citées, demi-coups par ligne (CAI-008).</span>
+<span class="n">LINES_MAX</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">LINE_PLIES_MAX</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span>
 <span class="n">IDEE_CLE_MAX_WORDS</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">12</span>
 <span class="n">DEEP_COMMENTS_ENV</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;CAISSAI_DEEP_COMMENTS&quot;</span>
 <span class="n">DEEP_COMMENTS_DEFAULT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">4</span>
@@ -166,7 +169,7 @@
 <span class="s2">2. ce que demandait la position ;</span>
 <span class="s2">3. ce que le coup change, en pièces et en cases (pions, défenseurs, cases de retraite, </span><span class="se">\</span>
 <span class="s2">cases trouées) ;</span>
-<span class="s2">4. une ligne moteur citée, pour le coup joué ou l&#39;alternative ;</span>
+<span class="s2">4. au plus une ligne citée, après l&#39;argument qu&#39;elle prouve ;</span>
 <span class="s2">5. une nuance honnête si l&#39;écart est faible : « plus simple » ne veut pas dire </span><span class="se">\</span>
 <span class="s2">« bien meilleur ».</span>
 <span class="s2">Si le dossier contient une `question`, le joueur l&#39;a posée sur ce coup : le </span><span class="se">\</span>
@@ -187,6 +190,15 @@
 <span class="s2">Si le dossier contient un `coup_naturel`, expliquer ce qu&#39;il néglige avant de dire ce </span><span class="se">\</span>
 <span class="s2">que le meilleur coup fait de plus. Si le dossier contient une `punition`, dire si </span><span class="se">\</span>
 <span class="s2">l&#39;adversaire l&#39;a jouée.</span>
+
+<span class="s2">L&#39;argument d&#39;abord. Le commentaire explique en mots d&#39;échecs : pièces et cases, </span><span class="se">\</span>
+<span class="s2">structure de pions, plans de chaque camp, cases clés, coordination, roi. Une ligne </span><span class="se">\</span>
+<span class="s2">ne vient qu&#39;après l&#39;argument, comme preuve, et le commentaire dit ce qu&#39;elle montre. </span><span class="se">\</span>
+<span class="s2">Une phrase qui se contente d&#39;annoncer ou de paraphraser une ligne (« les lignes </span><span class="se">\</span>
+<span class="s2">illustrent… », « l&#39;autre ligne confirme… ») est interdite. Au plus deux lignes citées </span><span class="se">\</span>
+<span class="s2">par commentaire, de six demi-coups au plus chacune : mieux vaut un coup clé (`9…Fh5`) </span><span class="se">\</span>
+<span class="s2">qu&#39;une ligne entière. Ne jamais parler du moteur, de Stockfish ni des lignes données : </span><span class="se">\</span>
+<span class="s2">le lecteur lit un entraîneur.</span>
 
 <span class="s2">Règles strictes, vérifiées ensuite par un programme :</span>
 <span class="s2">- Les coups du dossier sont en notation française (R roi, D dame, T tour, F fou, </span><span class="se">\</span>
@@ -489,6 +501,20 @@
     <span class="k">return</span> <span class="kc">None</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_warn_long_citations</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Avertit, sans rejeter, d&#39;un commentaire qui cite trop ou trop long.&quot;&quot;&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="nb">len</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">_MARK</span><span class="p">,</span> <span class="s2">&quot; &quot;</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">())</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_SEQUENCE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;commentaire&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)))</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">LINES_MAX</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">&quot;Demi-coup </span><span class="si">%s</span><span class="s2"> : trop de lignes citées (</span><span class="si">%d</span><span class="s2">)&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ply&quot;</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">plies</span> <span class="o">&gt;</span> <span class="n">LINE_PLIES_MAX</span> <span class="k">for</span> <span class="n">plies</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">):</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">&quot;Demi-coup </span><span class="si">%s</span><span class="s2"> : citation trop longue&quot;</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;ply&quot;</span><span class="p">))</span>
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">_moment_problem</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">dossier</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Premier défaut d&#39;un commentaire de moment, ou None s&#39;il est valide.&quot;&quot;&quot;</span>
     <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;commentaire&quot;</span><span class="p">):</span>
@@ -518,7 +544,9 @@
 <span class="sd">    Un moment dont une ligne est illégale ou absente du dossier, dont une</span>
 <span class="sd">    évaluation s&#39;écarte de plus de `EVAL_TOLERANCE`, ou dont le commentaire est</span>
 <span class="sd">    vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une</span>
-<span class="sd">    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés.</span>
+<span class="sd">    `idee_cle` trop longue ou un `theme` hors liste sont seulement ignorés ; un</span>
+<span class="sd">    commentaire qui cite plus de `LINES_MAX` lignes, ou une ligne de plus de</span>
+<span class="sd">    `LINE_PLIES_MAX` demi-coups, est accepté avec un avertissement.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        text: Texte JSON de la réponse.</span>
@@ -552,6 +580,7 @@
             <span class="p">)</span>
             <span class="n">rejected</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;ply&quot;</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">&quot;ply&quot;</span><span class="p">],</span> <span class="s2">&quot;defaut&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">})</span>
             <span class="k">continue</span>
+        <span class="n">_warn_long_citations</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
         <span class="n">best</span> <span class="o">=</span> <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;stockfish&quot;</span><span class="p">][</span><span class="s2">&quot;lignes&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">variante</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">best</span><span class="p">[</span><span class="s2">&quot;coup&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="n">dossier</span><span class="p">[</span><span class="s2">&quot;coup_joue&quot;</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span>
         <span class="n">accepted</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>

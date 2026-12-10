@@ -20,4 +20,5 @@ Submodules
    caissAI.bin.paths
    caissAI.bin.position_facts
    caissAI.bin.questions
+   caissAI.bin.toby
    caissAI.bin.utils

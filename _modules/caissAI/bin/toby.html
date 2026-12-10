@@ -1,0 +1,380 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.bin.toby &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">caissAI</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">caissAI.bin.toby</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for caissAI.bin.toby</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Pilote de Toby (https://toby.tribychess.org), moteur UCI de coups humains.</span>
+
+<span class="sd">Toby prédit les coups d&#39;un joueur pour les classements des deux camps, leur</span>
+<span class="sd">source de classement et la cadence. Il est lancé comme Stockfish, en processus</span>
+<span class="sd">séparé : aucun code de Toby n&#39;entre dans caissAI (Toby est sous AGPL v3).</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">TracebackType</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">chess.engine</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">WHITE</span><span class="p">,</span> <span class="n">Board</span>
+
+<span class="n">DEFAULT_RATING_SOURCE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;FIDE&quot;</span>
+<span class="n">DEFAULT_TIME_CONTROL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;Classical&quot;</span>
+
+<span class="c1">#: Délai (secondes) accordé à Toby pour répondre à une commande : il charge son</span>
+<span class="c1">#: réseau en une dizaine de secondes avant le premier `readyok`, au-delà des</span>
+<span class="c1">#: 10 s par défaut de python-chess.</span>
+<span class="n">ENGINE_TIMEOUT_SECONDS</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">120.0</span>
+
+<span class="c1">#: `N` est la probabilité de Toby en cent-millièmes.</span>
+<span class="n">PROBABILITY_SCALE</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">100_000</span>
+
+<span class="c1">#: Durée estimée (base + 40 × incrément, en secondes) à partir de laquelle une</span>
+<span class="c1">#: cadence est dite cadence longue ou rapide (seuils de Lichess).</span>
+<span class="n">CLASSICAL_MIN_SECONDS</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1500</span>
+<span class="n">RAPID_MIN_SECONDS</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">480</span>
+
+<span class="n">_MOVE_LINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^([a-h][1-8][a-h][1-8][qrbn]?)\s+\(\s*\d+\s*\)\s+N:\s*(\d+)&quot;</span><span class="p">)</span>
+<span class="n">_TIME_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;(\d+)(?:\+(\d+))?&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="read_distribution">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.read_distribution">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_distribution</span><span class="p">(</span><span class="n">lines</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lit la distribution finale de Toby dans ses lignes ``info string``.</span>
+
+<span class="sd">    Toby émet plusieurs blocs par position (un bloc provisoire, puis le bloc</span>
+<span class="sd">    final), chacun terminé par une ligne ``node``. Seul le **dernier** bloc</span>
+<span class="sd">    est retenu. Un coup absent du bloc (moins de 0,1 %) n&#39;y figure pas.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        lines: Lignes ``info string`` (affichage ``Nibbler``), dans l&#39;ordre.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{coup UCI: probabilité}``, du plus au moins probable. Vide si Toby</span>
+<span class="sd">        n&#39;a rendu aucun bloc complet.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; read_distribution(</span>
+<span class="sd">        ...     [</span>
+<span class="sd">        ...         &quot;d2d3  (1   ) N:   42243 (+ 0) (P: 42.24%) (WL:  0.0)&quot;,</span>
+<span class="sd">        ...         &quot;node  (  1) N:  100000 (+ 0) (P:  0.00%) (WL:  0.1592)&quot;,</span>
+<span class="sd">        ...         &quot;d2d3  (1   ) N:   42360 (+ 0) (P: 42.24%) (WL:  0.1709)&quot;,</span>
+<span class="sd">        ...         &quot;c2c3  (2   ) N:     861 (+ 0) (P:  1.01%) (WL:  0.1513)&quot;,</span>
+<span class="sd">        ...         &quot;node  (  1) N:  100000 (+ 0) (P:  0.00%) (WL:  0.1852)&quot;,</span>
+<span class="sd">        ...     ]</span>
+<span class="sd">        ... )</span>
+<span class="sd">        {&#39;d2d3&#39;: 0.4236, &#39;c2c3&#39;: 0.00861}</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">block</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">last</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;node&quot;</span><span class="p">):</span>
+            <span class="n">last</span><span class="p">,</span> <span class="n">block</span> <span class="o">=</span> <span class="n">block</span><span class="p">,</span> <span class="p">{}</span>
+        <span class="k">elif</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">_MOVE_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">block</span><span class="p">[</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span> <span class="o">/</span> <span class="n">PROBABILITY_SCALE</span>
+    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="time_control_from_header">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.time_control_from_header">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">time_control_from_header</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Convertit l&#39;en-tête PGN ``TimeControl`` en cadence de Toby.</span>
+
+<span class="sd">    Seuls les formats ``base`` et ``base+incrément`` (en secondes) sont lus.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        value: Valeur de l&#39;en-tête ``TimeControl``, ou None.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``Classical``, ``Rapid`` ou ``Blitz`` ; None si l&#39;en-tête est absent</span>
+<span class="sd">        ou illisible.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; time_control_from_header(&quot;3000+10&quot;)</span>
+<span class="sd">        &#39;Classical&#39;</span>
+<span class="sd">        &gt;&gt;&gt; time_control_from_header(&quot;600+5&quot;)</span>
+<span class="sd">        &#39;Rapid&#39;</span>
+<span class="sd">        &gt;&gt;&gt; time_control_from_header(&quot;180+2&quot;)</span>
+<span class="sd">        &#39;Blitz&#39;</span>
+<span class="sd">        &gt;&gt;&gt; time_control_from_header(&quot;-&quot;) is None</span>
+<span class="sd">        True</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_TIME_CONTROL</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">((</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">estimated</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span> <span class="o">+</span> <span class="mi">40</span> <span class="o">*</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">estimated</span> <span class="o">&gt;=</span> <span class="n">CLASSICAL_MIN_SECONDS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">&quot;Classical&quot;</span>
+    <span class="k">if</span> <span class="n">estimated</span> <span class="o">&gt;=</span> <span class="n">RAPID_MIN_SECONDS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">&quot;Rapid&quot;</span>
+    <span class="k">return</span> <span class="s2">&quot;Blitz&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="launch_command">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.launch_command">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">launch_command</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Transforme ``CAISSAI_TOBY_PATH`` en commande de lancement.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        value: Chemin de l&#39;exécutable de Toby, ou commande de lancement.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        La commande à passer à ``popen_uci``.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        FileNotFoundError: Si ni le chemin ni le premier mot de la commande</span>
+<span class="sd">            ne désignent un exécutable.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; launch_command(&quot;/bin/sh&quot;)</span>
+<span class="sd">        [&#39;/bin/sh&#39;]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)]</span>
+    <span class="n">command</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">command</span> <span class="ow">or</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="n">command</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Toby introuvable : </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">command</span></div>
+
+
+
+<div class="viewcode-block" id="TobyEngine">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">TobyEngine</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Toby ouvert comme moteur UCI, réutilisé d&#39;une position à l&#39;autre.</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        time_control: Cadence par défaut, quand le PGN n&#39;en donne pas.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="TobyEngine.__init__">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine.__init__">[docs]</a>
+    <span class="nd">@beartype</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
+        <span class="n">rating_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_RATING_SOURCE</span><span class="p">,</span>
+        <span class="n">time_control</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TIME_CONTROL</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Fixe l&#39;affichage de Toby et la source de classement.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            engine: Moteur UCI déjà ouvert.</span>
+<span class="sd">            rating_source: ``Rating Source`` (``FIDE``, ``Lichess Blitz``…).</span>
+<span class="sd">            time_control: ``Time Control`` par défaut.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">engine</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_control</span> <span class="o">=</span> <span class="n">time_control</span>
+        <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Display&quot;</span><span class="p">:</span> <span class="s2">&quot;Nibbler&quot;</span><span class="p">,</span> <span class="s2">&quot;Rating Source&quot;</span><span class="p">:</span> <span class="n">rating_source</span><span class="p">})</span></div>
+
+
+<div class="viewcode-block" id="TobyEngine.launch">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine.launch">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="nd">@beartype</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">launch</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">rating_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_RATING_SOURCE</span><span class="p">,</span>
+        <span class="n">time_control</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TIME_CONTROL</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;TobyEngine&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Lance Toby.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            command: Chemin de l&#39;exécutable ou commande de lancement.</span>
+<span class="sd">            rating_source: ``Rating Source``.</span>
+<span class="sd">            time_control: ``Time Control`` par défaut.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le moteur prêt à répondre.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">engine</span> <span class="o">=</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span>
+            <span class="n">launch_command</span><span class="p">(</span><span class="n">command</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">ENGINE_TIMEOUT_SECONDS</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">rating_source</span><span class="p">,</span> <span class="n">time_control</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="TobyEngine.move_probs">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine.move_probs">[docs]</a>
+    <span class="nd">@beartype</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">move_probs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span>
+        <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">opponent_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">header_time_control</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Probabilité de chaque coup du joueur au trait.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            board: Position, avec le joueur au trait.</span>
+<span class="sd">            player_elo: Classement du joueur au trait.</span>
+<span class="sd">            opponent_elo: Classement de l&#39;adversaire.</span>
+<span class="sd">            header_time_control: En-tête PGN ``TimeControl`` ; s&#39;il est</span>
+<span class="sd">                illisible, la cadence par défaut s&#39;applique.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            ``{coup UCI: probabilité}``, du plus au moins probable ; un coup</span>
+<span class="sd">            absent a une probabilité nulle.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">white</span><span class="p">,</span> <span class="n">black</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">(</span><span class="n">player_elo</span><span class="p">,</span> <span class="n">opponent_elo</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span> <span class="o">==</span> <span class="n">WHITE</span>
+            <span class="k">else</span> <span class="p">(</span><span class="n">opponent_elo</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;White Rating&quot;</span><span class="p">:</span> <span class="n">white</span><span class="p">,</span>
+                <span class="s2">&quot;Black Rating&quot;</span><span class="p">:</span> <span class="n">black</span><span class="p">,</span>
+                <span class="s2">&quot;Time Control&quot;</span><span class="p">:</span> <span class="n">time_control_from_header</span><span class="p">(</span><span class="n">header_time_control</span><span class="p">)</span>
+                <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_control</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+        <span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1"># Une limite d&#39;un nœud suffit : Toby rend alors son bloc final, alors</span>
+        <span class="c1"># qu&#39;une limite de temps le couperait au bloc provisoire.</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">analysis</span><span class="p">(</span>
+            <span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">nodes</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="mi">500</span>
+        <span class="p">)</span> <span class="k">as</span> <span class="n">analysis</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">analysis</span><span class="p">:</span>
+                <span class="k">if</span> <span class="s2">&quot;string&quot;</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
+                    <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">&quot;string&quot;</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">read_distribution</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="TobyEngine.close">
+<a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine.close">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ferme Toby.&quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">quit</span><span class="p">()</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__enter__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;TobyEngine&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Entre dans le contexte.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            Le moteur lui-même.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__exit__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">exc_type</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="ne">BaseException</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">exc</span><span class="p">:</span> <span class="ne">BaseException</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">traceback</span><span class="p">:</span> <span class="n">TracebackType</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Ferme Toby en sortie de contexte.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            exc_type: Type de l&#39;exception éventuelle.</span>
+<span class="sd">            exc: Exception éventuelle.</span>
+<span class="sd">            traceback: Trace de l&#39;exception éventuelle.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

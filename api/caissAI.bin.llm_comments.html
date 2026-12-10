@@ -327,7 +327,9 @@ un moment manque n’est jamais mis en cache : il serait resservi tel quel.</p>
 <p>Un moment dont une ligne est illégale ou absente du dossier, dont une
 évaluation s’écarte de plus de <cite>EVAL_TOLERANCE</cite>, ou dont le commentaire est
 vide, est rejeté (avertissement) : il garde son commentaire chiffré. Une
-<cite>idee_cle</cite> trop longue ou un <cite>theme</cite> hors liste sont seulement ignorés.</p>
+<cite>idee_cle</cite> trop longue ou un <cite>theme</cite> hors liste sont seulement ignorés ; un
+commentaire qui cite plus de <cite>LINES_MAX</cite> lignes, ou une ligne de plus de
+<cite>LINE_PLIES_MAX</cite> demi-coups, est accepté avec un avertissement.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

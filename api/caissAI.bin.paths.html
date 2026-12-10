@@ -97,7 +97,7 @@ les PGN traités et les journaux applicatifs.</p>
 <dt>Variables reconnues :</dt><dd><p>CAISSAI_PGN        Fichier PGN traité par défaut (équivaut à –pgn)
 CAISSAI_DATA_DIR   Dossier data/ (input/ et output/), hors du package installé
 CAISSAI_LOG_DIR    Dossier des journaux applicatifs
-CAISSAI_MAIA2_DIR  Dossier des poids Maia2 (<code class="docutils literal notranslate"><span class="pre">blitz_model.pt</span></code>)</p>
+CAISSAI_TOBY_PATH  Exécutable (ou commande de lancement) de Toby</p>
 </dd>
 </dl>
 <p><code class="docutils literal notranslate"><span class="pre">config/lichess_eco.parquet</span></code> reste packagé : c’est une donnée de référence
@@ -168,34 +168,6 @@ ce module (voir <code class="docutils literal notranslate"><span class="pre">uti
 </dd></dl>
 
 <dl class="py function">
-<dt class="sig sig-object py" id="caissAI.bin.paths.resolve_maia2_dir">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.paths.</span></span><span class="sig-name descname"><span class="pre">resolve_maia2_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cli_value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/paths.html#resolve_maia2_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.paths.resolve_maia2_dir" title="Link to this definition"></a></dt>
-<dd><p>Résout le dossier des poids Maia2 (<code class="docutils literal notranslate"><span class="pre">blitz_model.pt</span></code>).</p>
-<p><code class="docutils literal notranslate"><span class="pre">maia2.model.from_pretrained</span></code> télécharge ses poids dans <code class="docutils literal notranslate"><span class="pre">save_root</span></code>,
-dont le défaut <code class="docutils literal notranslate"><span class="pre">./maia2_models</span></code> est <strong>relatif au répertoire courant</strong>.
-Sans cette résolution explicite, un lancement depuis un autre dossier
-provoque un nouveau téléchargement de plusieurs centaines de Mo.</p>
-<p>Le défaut reproduit le comportement de maia2 (<code class="docutils literal notranslate"><span class="pre">./maia2_models</span></code>) pour
-rester compatible avec les installations existantes.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>cli_value</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Valeur passée en argument CLI, ou None.</p>
-</dd>
-<dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span></p>
-</dd>
-<dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Chemin résolu (peut ne pas encore exister ; maia2 le crée au besoin).</p>
-</dd>
-</dl>
-<p class="rubric">Examples</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_maia2_dir</span><span class="p">()</span><span class="o">.</span><span class="n">name</span>
-<span class="go">&#39;maia2_models&#39;</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.paths.resolve_path">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.paths.</span></span><span class="sig-name descname"><span class="pre">resolve_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cli_value</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">env_var</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/paths.html#resolve_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.paths.resolve_path" title="Link to this definition"></a></dt>
 <dd><p>Résout un chemin selon la précédence CLI &gt; environnement &gt; défaut.</p>
@@ -251,6 +223,32 @@ d’environnement ne sont renseignés.</p>
 <span class="go">&#39;games.pgn&#39;</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_pgn_path</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
 <span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.paths.resolve_toby_path">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.paths.</span></span><span class="sig-name descname"><span class="pre">resolve_toby_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cli_value</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/paths.html#resolve_toby_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.paths.resolve_toby_path" title="Link to this definition"></a></dt>
+<dd><p>Résout le chemin de Toby, moteur UCI de coups humains.</p>
+<p>Précédence : argument CLI &gt; <code class="docutils literal notranslate"><span class="pre">CAISSAI_TOBY_PATH</span></code>. Le réglage est
+obligatoire (hors <code class="docutils literal notranslate"><span class="pre">--list</span></code>), comme <code class="docutils literal notranslate"><span class="pre">STOCKFISH_PATH</span></code> : aucun défaut.
+La valeur peut être un chemin d’exécutable ou une commande de lancement,
+elle n’est donc ni développée en <code class="docutils literal notranslate"><span class="pre">Path</span></code> ni vérifiée ici.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>cli_value</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Valeur passée en argument CLI, ou None.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Chemin ou commande de lancement, ou chaîne vide si rien n’est renseigné.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">resolve_toby_path</span><span class="p">(</span><span class="s2">&quot;/opt/Toby/toby&quot;</span><span class="p">)</span>
+<span class="go">&#39;/opt/Toby/toby&#39;</span>
 </pre></div>
 </div>
 </dd></dl>

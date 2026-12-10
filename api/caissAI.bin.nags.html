@@ -93,12 +93,12 @@ Les fonctions qui interrogent Stockfish (<cite>reply_es</cite>, <cite>brilliance
 appelées que pour les coups candidats.</p>
 <dl class="py class">
 <dt class="sig sig-object py" id="caissAI.bin.nags.Brilliance">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">Brilliance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_best</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_alternative</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_sacrifice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_quiet</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_late</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#Brilliance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.Brilliance" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">Brilliance</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_best</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_alternative</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_sacrifice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_quiet</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_late</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_evasion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#Brilliance"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.Brilliance" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
 <p>Faits Stockfish sur un coup joué proche du meilleur.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="caissAI.bin.nags.Brilliance.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_best</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_alternative</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_sacrifice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_quiet</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_late</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#caissAI.bin.nags.Brilliance.__init__" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_best</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_alternative</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_sacrifice</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_quiet</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found_late</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_evasion</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#caissAI.bin.nags.Brilliance.__init__" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -120,9 +120,16 @@ appelées que pour les coups candidats.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="caissAI.bin.nags.Brilliance.is_evasion">
+<span class="sig-name descname"><span class="pre">is_evasion</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#caissAI.bin.nags.Brilliance.is_evasion" title="Link to this definition"></a></dt>
+<dd><p>La pièce jouée était en prise sur sa case de départ.</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="caissAI.bin.nags.Brilliance.is_quiet">
 <span class="sig-name descname"><span class="pre">is_quiet</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">bool</span></span><a class="headerlink" href="#caissAI.bin.nags.Brilliance.is_quiet" title="Link to this definition"></a></dt>
-<dd><p>Ni prise ni échec, alors que des prises ou échecs existent.</p>
+<dd><p>Ni prise ni échec, ni fuite d’une pièce en prise, alors que des prises
+ou échecs existent.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -152,7 +159,7 @@ appelées que pour les coups candidats.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="caissAI.bin.nags.Replies.probs">
 <span class="sig-name descname"><span class="pre">probs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">float</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#caissAI.bin.nags.Replies.probs" title="Link to this definition"></a></dt>
-<dd><p>Distribution Maia <code class="docutils literal notranslate"><span class="pre">{coup</span> <span class="pre">UCI:</span> <span class="pre">probabilité}</span></code> de l’adversaire.</p>
+<dd><p>Distribution Toby <code class="docutils literal notranslate"><span class="pre">{coup</span> <span class="pre">UCI:</span> <span class="pre">probabilité}</span></code> de l’adversaire.</p>
 </dd></dl>
 
 </dd></dl>
@@ -204,9 +211,39 @@ alternative (coup unique légal).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.nags.en_prise">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">en_prise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">square</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#en_prise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.en_prise" title="Link to this definition"></a></dt>
+<dd><p>Indique si la pièce du camp au trait sur <cite>square</cite> est en prise.</p>
+<p>Elle l’est si l’adversaire, à son tour de jouer, a une prise sur cette case
+dont l’échange statique lui est favorable. Un joueur en échec n’a pas de
+prise adverse à examiner : le résultat est False.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>board</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Board</span></code></span>) – Position où le joueur à qui appartient la pièce est au trait.</p></li>
+<li><p><strong>square</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Case de la pièce.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True si l’adversaire gagne du matériel en prenant la pièce.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></span></p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">en_prise</span><span class="p">(</span><span class="n">chess</span><span class="o">.</span><span class="n">Board</span><span class="p">(</span><span class="s2">&quot;4k3/8/8/8/1p6/8/B7/4K3 w - - 0 1&quot;</span><span class="p">),</span> <span class="n">chess</span><span class="o">.</span><span class="n">A2</span><span class="p">)</span>
+<span class="go">False</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">en_prise</span><span class="p">(</span><span class="n">chess</span><span class="o">.</span><span class="n">Board</span><span class="p">(</span><span class="s2">&quot;4k3/8/8/8/p7/1B6/8/4K3 w - - 0 1&quot;</span><span class="p">),</span> <span class="n">chess</span><span class="o">.</span><span class="n">B3</span><span class="p">)</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.nags.is_brilliant">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">is_brilliant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_before_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_after_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">brilliance</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#is_brilliant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.is_brilliant" title="Link to this definition"></a></dt>
-<dd><p>Critère <cite>!!</cite> : le coup brillant, sans aucune probabilité Maia.</p>
+<dd><p>Critère <cite>!!</cite> : le coup brillant, sans aucune probabilité Toby.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -271,7 +308,7 @@ moins <cite>REPLY_LOSS_MIN</cite> et strictement moins que <cite>REPLY_LOSS_SILL
 <dd class="field-odd"><p><strong>replies</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.nags.Replies" title="caissAI.bin.nags.Replies"><code class="xref py py-class docutils literal notranslate"><span class="pre">Replies</span></code></a></span>) – Réponses adverses d’une position.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Somme des probabilités Maia des réponses perdantes plausibles.</p>
+<dd class="field-even"><p>Somme des probabilités Toby des réponses perdantes plausibles.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span></p>

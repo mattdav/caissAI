@@ -81,8 +81,6 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span><span class="p">,</span> <span class="n">Move</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">PovScore</span><span class="p">,</span> <span class="n">SimpleEngine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess.pgn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Game</span><span class="p">,</span> <span class="n">GameNode</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">maia2</span><span class="w"> </span><span class="kn">import</span> <span class="n">inference</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">maia2.main</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAIA2Model</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">memoization</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAI</span>
 
@@ -103,6 +101,7 @@
     <span class="n">reply_es</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.questions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Question</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.toby</span><span class="w"> </span><span class="kn">import</span> <span class="n">TobyEngine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">classify_epd</span><span class="p">,</span>
     <span class="n">clean_previous_variations</span><span class="p">,</span>
@@ -111,14 +110,6 @@
     <span class="n">get_es</span><span class="p">,</span>
     <span class="n">get_nag_advantage</span><span class="p">,</span>
 <span class="p">)</span>
-
-<span class="c1"># ---------------------------------------------------------------------------</span>
-<span class="c1"># Module-level constants (#13, #19)</span>
-<span class="c1"># ---------------------------------------------------------------------------</span>
-
-<span class="c1"># Maia2 uses an ELO range offset: ratings passed to inference are shifted</span>
-<span class="c1"># by this constant to account for the model&#39;s internal calibration.</span>
-<span class="n">MAIA2_ELO_OFFSET</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span>
 
 
 <div class="viewcode-block" id="classify_opening">
@@ -210,18 +201,19 @@
 <div class="viewcode-block" id="get_move_probs">
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.get_move_probs">[docs]</a>
 <span class="nd">@beartype</span>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">MAIA2Model</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">toby</span><span class="p">:</span> <span class="n">TobyEngine</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Get likeliest move of each node with its probability.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        df_game (pd.DataFrame): The dataframe with the game infos.</span>
-<span class="sd">        model (MAIA2Model): The Maia2 model (https://www.maiachess.com/).</span>
+<span class="sd">        toby (TobyEngine): Toby (https://toby.tribychess.org), which gives the</span>
+<span class="sd">            probability of each move for the two players&#39; ratings. A move</span>
+<span class="sd">            missing from its output has a probability of 0.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        pd.DataFrame: The dataframe with added infos, among them `move_probs`,</span>
 <span class="sd">        the full distribution `{UCI move: probability}` of each position.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">prepared</span> <span class="o">=</span> <span class="n">inference</span><span class="o">.</span><span class="n">prepare</span><span class="p">()</span>
     <span class="n">likeliest_move_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">main_proba_list</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">played_move_prob_list</span> <span class="o">=</span> <span class="p">[]</span>
@@ -229,17 +221,16 @@
     <span class="k">for</span> <span class="n">node</span><span class="p">,</span> <span class="n">played_move</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">opponent_elo</span> <span class="ow">in</span> <span class="n">df_game</span><span class="p">[</span>
         <span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">,</span> <span class="s2">&quot;played_move&quot;</span><span class="p">,</span> <span class="s2">&quot;player_elo&quot;</span><span class="p">,</span> <span class="s2">&quot;opponent_elo&quot;</span><span class="p">]</span>
     <span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">:</span>
-        <span class="n">move_probs</span><span class="p">,</span> <span class="n">win_prob</span> <span class="o">=</span> <span class="n">inference</span><span class="o">.</span><span class="n">inference_each</span><span class="p">(</span>
-            <span class="n">model</span><span class="p">,</span>
-            <span class="n">prepared</span><span class="p">,</span>
-            <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
-            <span class="n">player_elo</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
-            <span class="n">opponent_elo</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
+        <span class="n">move_probs</span> <span class="o">=</span> <span class="n">toby</span><span class="o">.</span><span class="n">move_probs</span><span class="p">(</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">player_elo</span><span class="p">),</span>
+            <span class="nb">int</span><span class="p">(</span><span class="n">opponent_elo</span><span class="p">),</span>
+            <span class="n">node</span><span class="o">.</span><span class="n">game</span><span class="p">()</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;TimeControl&quot;</span><span class="p">),</span>
         <span class="p">)</span>
-        <span class="n">likeliest_move_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">keys</span><span class="p">())[</span><span class="mi">0</span><span class="p">]))</span>
-        <span class="n">main_proba_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">values</span><span class="p">())[</span><span class="mi">0</span><span class="p">])</span>
-        <span class="n">played_move_prob_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">move_probs</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">played_move</span><span class="p">)])</span>
-        <span class="n">move_probs_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">move_probs</span><span class="p">))</span>
+        <span class="n">likeliest_move_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">move_probs</span><span class="p">))))</span>
+        <span class="n">main_proba_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">values</span><span class="p">())))</span>
+        <span class="n">played_move_prob_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">move_probs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">played_move</span><span class="o">.</span><span class="n">uci</span><span class="p">(),</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">move_probs_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">move_probs</span><span class="p">)</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;likeliest_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">likeliest_move_list</span>  <span class="c1"># type: ignore[assignment]</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;likeliest_move_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">main_proba_list</span>
     <span class="n">df_game</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">played_move_prob_list</span>
@@ -805,7 +796,7 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_candidates">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_candidates</span><span class="p">(</span>
-    <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">:</span> <span class="n">MAIA2Model</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">toby</span><span class="p">:</span> <span class="n">TobyEngine</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the `trap` and `brilliance` columns, only evaluated for candidates.</span>
 
@@ -816,14 +807,12 @@
 <span class="sd">    Args:</span>
 <span class="sd">        df (pd.DataFrame): The output of `_build_analysis_columns`.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
-<span class="sd">        maia2_model (MAIA2Model): The Maia2 model, for the position after the</span>
-<span class="sd">            best move.</span>
+<span class="sd">        toby (TobyEngine): Toby, for the position after the best move.</span>
 <span class="sd">        workers (int): Number of CPU workers to use in parallel.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        pd.DataFrame: The dataframe with the two columns added.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">prepared</span> <span class="o">=</span> <span class="n">inference</span><span class="o">.</span><span class="n">prepare</span><span class="p">()</span>
     <span class="n">candidates</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">_Candidate</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
         <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;is_forced&quot;</span><span class="p">]:</span>
@@ -847,14 +836,11 @@
             <span class="n">best_probs</span> <span class="o">=</span> <span class="p">(</span>
                 <span class="p">{}</span>
                 <span class="k">if</span> <span class="n">board_best</span><span class="o">.</span><span class="n">is_game_over</span><span class="p">()</span>
-                <span class="k">else</span> <span class="nb">dict</span><span class="p">(</span>
-                    <span class="n">inference</span><span class="o">.</span><span class="n">inference_each</span><span class="p">(</span>
-                        <span class="n">maia2_model</span><span class="p">,</span>
-                        <span class="n">prepared</span><span class="p">,</span>
-                        <span class="n">board_best</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
-                        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
-                        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">MAIA2_ELO_OFFSET</span><span class="p">,</span>
-                    <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="k">else</span> <span class="n">toby</span><span class="o">.</span><span class="n">move_probs</span><span class="p">(</span>
+                    <span class="n">board_best</span><span class="p">,</span>
+                    <span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">]),</span>
+                    <span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">]),</span>
+                    <span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">game</span><span class="p">()</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;TimeControl&quot;</span><span class="p">),</span>
                 <span class="p">)</span>
             <span class="p">)</span>
         <span class="n">candidates</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">_Candidate</span><span class="p">(</span>
@@ -913,7 +899,7 @@
     <span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span>
     <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
     <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
-    <span class="n">maia2_model</span><span class="p">:</span> <span class="n">MAIA2Model</span><span class="p">,</span>
+    <span class="n">toby</span><span class="p">:</span> <span class="n">TobyEngine</span><span class="p">,</span>
     <span class="n">n_workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">openai_client</span><span class="p">:</span> <span class="n">OpenAI</span><span class="p">,</span>
     <span class="n">comment</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
@@ -938,7 +924,7 @@
 <span class="sd">        game (Game): The game to comment.</span>
 <span class="sd">        config_path (Path): Path to the config folder.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
-<span class="sd">        maia2_model (MAIA2Model): The Maia2 model (https://www.maiachess.com/).</span>
+<span class="sd">        toby (TobyEngine): Toby (https://toby.tribychess.org).</span>
 <span class="sd">        n_workers (int): Number of CPU workers to use.</span>
 <span class="sd">        openai_client (OpenAI): The OpenAI API client to use.</span>
 <span class="sd">        comment (bool): Whether to ask GPT for a comment of the game or not.</span>
@@ -981,12 +967,12 @@
         <span class="n">classify_opening</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">),</span> <span class="n">questions</span>
     <span class="p">)</span>
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">extract_game_data</span><span class="p">(</span><span class="n">opening_node</span><span class="p">)</span>
-    <span class="n">df_game</span> <span class="o">=</span> <span class="n">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">)</span>
+    <span class="n">df_game</span> <span class="o">=</span> <span class="n">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">toby</span><span class="p">)</span>
     <span class="n">df_game</span> <span class="o">=</span> <span class="n">evaluate_game</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="n">n_workers</span><span class="p">)</span>
     <span class="c1"># Build context columns and drop the first two rows that lack prior context</span>
     <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">_build_analysis_columns</span><span class="p">(</span><span class="n">df_game</span><span class="p">)</span>
     <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">evaluate_candidates</span><span class="p">(</span>
-        <span class="n">df_game_to_comment</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">,</span> <span class="n">maia2_model</span><span class="p">,</span> <span class="n">n_workers</span>
+        <span class="n">df_game_to_comment</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">,</span> <span class="n">toby</span><span class="p">,</span> <span class="n">n_workers</span>
     <span class="p">)</span>
     <span class="c1"># Use named kwargs to make the column→parameter mapping explicit (#9)</span>
     <span class="n">df_game_to_comment</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_game_to_comment</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>

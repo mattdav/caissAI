@@ -1,0 +1,327 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.bin.toby module &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="caissAI.bin.utils module" href="caissAI.bin.utils.html" />
+    <link rel="prev" title="caissAI.bin.questions module" href="caissAI.bin.questions.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">caissAI</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="caissAI.html">caissAI package</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="caissAI.html#subpackages">Subpackages</a><ul class="current">
+<li class="toctree-l4 current"><a class="reference internal" href="caissAI.bin.html">caissAI.bin package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.config.html">caissAI.config package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.log.html">caissAI.log package</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="modules.html">caissAI</a></li>
+          <li class="breadcrumb-item"><a href="caissAI.html">caissAI package</a></li>
+          <li class="breadcrumb-item"><a href="caissAI.bin.html">caissAI.bin package</a></li>
+      <li class="breadcrumb-item active">caissAI.bin.toby module</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/caissAI.bin.toby.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-caissAI.bin.toby">
+<span id="caissai-bin-toby-module"></span><h1>caissAI.bin.toby module<a class="headerlink" href="#module-caissAI.bin.toby" title="Link to this heading"></a></h1>
+<p>Pilote de Toby (<a class="reference external" href="https://toby.tribychess.org">https://toby.tribychess.org</a>), moteur UCI de coups humains.</p>
+<p>Toby prédit les coups d’un joueur pour les classements des deux camps, leur
+source de classement et la cadence. Il est lancé comme Stockfish, en processus
+séparé : aucun code de Toby n’entre dans caissAI (Toby est sous AGPL v3).</p>
+<dl class="py data">
+<dt class="sig sig-object py" id="caissAI.bin.toby.CLASSICAL_MIN_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">CLASSICAL_MIN_SECONDS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1500</span></span><a class="headerlink" href="#caissAI.bin.toby.CLASSICAL_MIN_SECONDS" title="Link to this definition"></a></dt>
+<dd><p>Durée estimée (base + 40 × incrément, en secondes) à partir de laquelle une
+cadence est dite cadence longue ou rapide (seuils de Lichess).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="caissAI.bin.toby.ENGINE_TIMEOUT_SECONDS">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">ENGINE_TIMEOUT_SECONDS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">120.0</span></span><a class="headerlink" href="#caissAI.bin.toby.ENGINE_TIMEOUT_SECONDS" title="Link to this definition"></a></dt>
+<dd><p>il charge son
+réseau en une dizaine de secondes avant le premier <cite>readyok</cite>, au-delà des
+10 s par défaut de python-chess.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Délai (secondes) accordé à Toby pour répondre à une commande</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="caissAI.bin.toby.PROBABILITY_SCALE">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">PROBABILITY_SCALE</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">int</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">100000</span></span><a class="headerlink" href="#caissAI.bin.toby.PROBABILITY_SCALE" title="Link to this definition"></a></dt>
+<dd><p><cite>N</cite> est la probabilité de Toby en cent-millièmes.</p>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">TobyEngine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rating_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'FIDE'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">time_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Classical'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#TobyEngine"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.TobyEngine" title="Link to this definition"></a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></p>
+<p>Toby ouvert comme moteur UCI, réutilisé d’une position à l’autre.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine.time_control">
+<span class="sig-name descname"><span class="pre">time_control</span></span><a class="headerlink" href="#caissAI.bin.toby.TobyEngine.time_control" title="Link to this definition"></a></dt>
+<dd><p>Cadence par défaut, quand le PGN n’en donne pas.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rating_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'FIDE'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">time_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Classical'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#TobyEngine.__init__"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.TobyEngine.__init__" title="Link to this definition"></a></dt>
+<dd><p>Fixe l’affichage de Toby et la source de classement.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>engine</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleEngine</span></code></span>) – Moteur UCI déjà ouvert.</p></li>
+<li><p><strong>rating_source</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – <code class="docutils literal notranslate"><span class="pre">Rating</span> <span class="pre">Source</span></code> (<code class="docutils literal notranslate"><span class="pre">FIDE</span></code>, <code class="docutils literal notranslate"><span class="pre">Lichess</span> <span class="pre">Blitz</span></code>…).</p></li>
+<li><p><strong>time_control</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – <code class="docutils literal notranslate"><span class="pre">Time</span> <span class="pre">Control</span></code> par défaut.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine.close">
+<span class="sig-name descname"><span class="pre">close</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#TobyEngine.close"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.TobyEngine.close" title="Link to this definition"></a></dt>
+<dd><p>Ferme Toby.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine.launch">
+<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">launch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">command</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rating_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'FIDE'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">time_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Classical'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#TobyEngine.launch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.TobyEngine.launch" title="Link to this definition"></a></dt>
+<dd><p>Lance Toby.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>command</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Chemin de l’exécutable ou commande de lancement.</p></li>
+<li><p><strong>rating_source</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – <code class="docutils literal notranslate"><span class="pre">Rating</span> <span class="pre">Source</span></code>.</p></li>
+<li><p><strong>time_control</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – <code class="docutils literal notranslate"><span class="pre">Time</span> <span class="pre">Control</span></code> par défaut.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.toby.TobyEngine" title="caissAI.bin.toby.TobyEngine"><code class="xref py py-class docutils literal notranslate"><span class="pre">TobyEngine</span></code></a></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Le moteur prêt à répondre.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="caissAI.bin.toby.TobyEngine.move_probs">
+<span class="sig-name descname"><span class="pre">move_probs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">player_elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opponent_elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">header_time_control</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#TobyEngine.move_probs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.TobyEngine.move_probs" title="Link to this definition"></a></dt>
+<dd><p>Probabilité de chaque coup du joueur au trait.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>board</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Board</span></code></span>) – Position, avec le joueur au trait.</p></li>
+<li><p><strong>player_elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Classement du joueur au trait.</p></li>
+<li><p><strong>opponent_elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Classement de l’adversaire.</p></li>
+<li><p><strong>header_time_control</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – En-tête PGN <code class="docutils literal notranslate"><span class="pre">TimeControl</span></code> ; s’il est
+illisible, la cadence par défaut s’applique.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">{coup</span> <span class="pre">UCI:</span> <span class="pre">probabilité}</span></code>, du plus au moins probable ; un coup
+absent a une probabilité nulle.</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.toby.launch_command">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">launch_command</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#launch_command"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.launch_command" title="Link to this definition"></a></dt>
+<dd><p>Transforme <code class="docutils literal notranslate"><span class="pre">CAISSAI_TOBY_PATH</span></code> en commande de lancement.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>value</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Chemin de l’exécutable de Toby, ou commande de lancement.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>La commande à passer à <code class="docutils literal notranslate"><span class="pre">popen_uci</span></code>.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>FileNotFoundError</strong> – Si ni le chemin ni le premier mot de la commande
+    ne désignent un exécutable.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">launch_command</span><span class="p">(</span><span class="s2">&quot;/bin/sh&quot;</span><span class="p">)</span>
+<span class="go">[&#39;/bin/sh&#39;]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.toby.read_distribution">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">read_distribution</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lines</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#read_distribution"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.read_distribution" title="Link to this definition"></a></dt>
+<dd><p>Lit la distribution finale de Toby dans ses lignes <code class="docutils literal notranslate"><span class="pre">info</span> <span class="pre">string</span></code>.</p>
+<p>Toby émet plusieurs blocs par position (un bloc provisoire, puis le bloc
+final), chacun terminé par une ligne <code class="docutils literal notranslate"><span class="pre">node</span></code>. Seul le <strong>dernier</strong> bloc
+est retenu. Un coup absent du bloc (moins de 0,1 %) n’y figure pas.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>lines</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span>) – Lignes <code class="docutils literal notranslate"><span class="pre">info</span> <span class="pre">string</span></code> (affichage <code class="docutils literal notranslate"><span class="pre">Nibbler</span></code>), dans l’ordre.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">{coup</span> <span class="pre">UCI:</span> <span class="pre">probabilité}</span></code>, du plus au moins probable. Vide si Toby
+n’a rendu aucun bloc complet.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">read_distribution</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="p">[</span>
+<span class="gp">... </span>        <span class="s2">&quot;d2d3  (1   ) N:   42243 (+ 0) (P: 42.24%) (WL:  0.0)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">&quot;node  (  1) N:  100000 (+ 0) (P:  0.00%) (WL:  0.1592)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">&quot;d2d3  (1   ) N:   42360 (+ 0) (P: 42.24%) (WL:  0.1709)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">&quot;c2c3  (2   ) N:     861 (+ 0) (P:  1.01%) (WL:  0.1513)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>        <span class="s2">&quot;node  (  1) N:  100000 (+ 0) (P:  0.00%) (WL:  0.1852)&quot;</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="p">]</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="go">{&#39;d2d3&#39;: 0.4236, &#39;c2c3&#39;: 0.00861}</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.toby.time_control_from_header">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.toby.</span></span><span class="sig-name descname"><span class="pre">time_control_from_header</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/toby.html#time_control_from_header"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.toby.time_control_from_header" title="Link to this definition"></a></dt>
+<dd><p>Convertit l’en-tête PGN <code class="docutils literal notranslate"><span class="pre">TimeControl</span></code> en cadence de Toby.</p>
+<p>Seuls les formats <code class="docutils literal notranslate"><span class="pre">base</span></code> et <code class="docutils literal notranslate"><span class="pre">base+incrément</span></code> (en secondes) sont lus.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>value</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Valeur de l’en-tête <code class="docutils literal notranslate"><span class="pre">TimeControl</span></code>, ou None.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">Classical</span></code>, <code class="docutils literal notranslate"><span class="pre">Rapid</span></code> ou <code class="docutils literal notranslate"><span class="pre">Blitz</span></code> ; None si l’en-tête est absent
+ou illisible.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">time_control_from_header</span><span class="p">(</span><span class="s2">&quot;3000+10&quot;</span><span class="p">)</span>
+<span class="go">&#39;Classical&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">time_control_from_header</span><span class="p">(</span><span class="s2">&quot;600+5&quot;</span><span class="p">)</span>
+<span class="go">&#39;Rapid&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">time_control_from_header</span><span class="p">(</span><span class="s2">&quot;180+2&quot;</span><span class="p">)</span>
+<span class="go">&#39;Blitz&#39;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">time_control_from_header</span><span class="p">(</span><span class="s2">&quot;-&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="caissAI.bin.questions.html" class="btn btn-neutral float-left" title="caissAI.bin.questions module" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="caissAI.bin.utils.html" class="btn btn-neutral float-right" title="caissAI.bin.utils module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
