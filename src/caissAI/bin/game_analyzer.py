@@ -377,6 +377,7 @@ def get_nags(
     player_elo: int,
     trap: Trap | None = None,
     brilliance: Brilliance | None = None,
+    played_move_proba: float = 0.0,
 ) -> dict[str, Any]:
     """Compare the player's move performance with the best one.
     We use the two following references to classify a move.
@@ -391,8 +392,9 @@ def get_nags(
     A blunder reduces the player's advantage by a magnitude of 3 or more and
     its expected score by at least 0.2.
     A move is defined as brilliant (`!!`, see `nags.is_brilliant`, Stockfish only)
-    if it is nearly the best move, nearly the only one, leads to a good result and
-    is objectively difficult (sacrifice, quiet move, found late by the engine).
+    if it is nearly the best move, nearly the only one, leads to a good result,
+    is objectively difficult (sacrifice, quiet move, found late by the engine)
+    and Toby gives it a low probability (`BRILLIANT_HUMAN_PROBA_MAX`).
 
     A move is defined as good if :
 
@@ -416,6 +418,7 @@ def get_nags(
         and after the best move, None if the move is not a candidate.
         brilliance (Brilliance, optional): The Stockfish facts of the move,
         None if the move is not a candidate.
+        played_move_proba (float): Toby's probability of the played move.
 
     Returns:
         dict: A dictionary with all needed informations.
@@ -462,10 +465,11 @@ def get_nags(
         elif es_after_before_delta <= -0.05 and adv_after_before_delta >= 1:
             nag_dict["nag"] = [chess.pgn.NAG_DUBIOUS_MOVE]
         elif brilliance is not None and is_brilliant(
-            es_before_move, es_after_move, brilliance
+            es_before_move, es_after_move, brilliance, played_move_proba
         ):
             nag_dict["nag"] = [chess.pgn.NAG_BRILLIANT_MOVE]
             nag_dict["brilliant_gap"] = brilliance.es_best - brilliance.es_alternative
+            nag_dict["brilliant_proba"] = played_move_proba
             nag_dict["brilliant_reasons"] = [
                 reason
                 for reason, present in (
@@ -527,7 +531,9 @@ def get_comment(
             f"{100 * nag_dict['brilliant_gap']:.2f}% d'espérance de gain pour "
             f"les {player_color} ; "
             + ", ".join(reasons[reason] for reason in nag_dict["brilliant_reasons"])
-            + "."
+            + ". Coup joué par environ "
+            f"{100 * nag_dict['brilliant_proba']:.0f}% des joueurs de ce niveau "
+            "selon Toby."
         )
     elif chess.pgn.NAG_GOOD_MOVE in nag_dict["nag"]:
         comment = (
@@ -1004,6 +1010,7 @@ def process_game(
             brilliance=(
                 row["brilliance"] if isinstance(row["brilliance"], Brilliance) else None
             ),
+            played_move_proba=row["played_move_proba"],
         ),
         axis=1,
     )

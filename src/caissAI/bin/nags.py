@@ -39,6 +39,9 @@ BRILLIANT_UNIQUE_GAP_MIN: float = 0.15
 BRILLIANT_RESULT_MIN: float = 0.5
 # … ou gain minimal sur le 2e meilleur coup (position sauvée).
 BRILLIANT_RESCUE_GAIN_MIN: float = 0.20
+# `!!` : probabilité Toby maximale du coup joué (un coup que Toby juge probable
+# est à la portée d'un joueur de ce niveau). Mesure : SPEC-004 (CAI-010).
+BRILLIANT_HUMAN_PROBA_MAX: float = 0.10
 # Profondeur des analyses Stockfish des coups candidats.
 CANDIDATE_DEPTH: int = 16
 
@@ -170,14 +173,18 @@ def is_speculative(es_after_before_delta: float, trap: Trap) -> bool:
 
 @beartype
 def is_brilliant(
-    es_before_move: float, es_after_move: float, brilliance: Brilliance
+    es_before_move: float,
+    es_after_move: float,
+    brilliance: Brilliance,
+    played_move_proba: float,
 ) -> bool:
-    """Critère `!!` : le coup brillant, sans aucune probabilité Toby.
+    """Critère `!!` : le coup brillant, que Toby juge improbable.
 
     Args:
         es_before_move: ES du meilleur coup avant le coup, pour le joueur.
         es_after_move: ES après le coup joué, pour le joueur.
         brilliance: Faits Stockfish du coup.
+        played_move_proba: Probabilité Toby du coup joué (0 s'il est absent).
 
     Returns:
         bool: True si le coup mérite `!!`.
@@ -191,7 +198,8 @@ def is_brilliant(
         >= BRILLIANT_RESCUE_GAIN_MIN - _EPSILON
     )
     difficult = brilliance.is_sacrifice or brilliance.is_quiet or brilliance.found_late
-    return near_best and unique and result and difficult
+    improbable = played_move_proba <= BRILLIANT_HUMAN_PROBA_MAX + _EPSILON
+    return near_best and unique and result and difficult and improbable
 
 
 @beartype
