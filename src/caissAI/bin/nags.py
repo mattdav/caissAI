@@ -5,13 +5,14 @@ Les fonctions qui interrogent Stockfish (`reply_es`, `brilliance_facts`) ne sont
 appelées que pour les coups candidats.
 """
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 import chess
 import chess.engine
 from beartype import beartype
 from chess import Board, Move
 
+from .engine_cache import EngineCache, analyse, engine_identity, memoized
 from .utils import get_es
 
 # ---------------------------------------------------------------------------
@@ -38,6 +39,9 @@ BRILLIANT_UNIQUE_GAP_MIN: float = 0.15
 BRILLIANT_RESULT_MIN: float = 0.5
 # … ou gain minimal sur le 2e meilleur coup (position sauvée).
 BRILLIANT_RESCUE_GAIN_MIN: float = 0.20
+# `!!` : probabilité Toby maximale du coup joué (un coup que Toby juge probable
+# est à la portée d'un joueur de ce niveau). Mesure : SPEC-004 (CAI-010).
+BRILLIANT_HUMAN_PROBA_MAX: float = 0.10
 # Profondeur des analyses Stockfish des coups candidats.
 CANDIDATE_DEPTH: int = 16
 
@@ -169,14 +173,18 @@ def is_speculative(es_after_before_delta: float, trap: Trap) -> bool:
 
 @beartype
 def is_brilliant(
-    es_before_move: float, es_after_move: float, brilliance: Brilliance
+    es_before_move: float,
+    es_after_move: float,
+    brilliance: Brilliance,
+    played_move_proba: float,
 ) -> bool:
-    """Critère `!!` : le coup brillant, sans aucune probabilité Toby.
+    """Critère `!!` : le coup brillant, que Toby juge improbable.
 
     Args:
         es_before_move: ES du meilleur coup avant le coup, pour le joueur.
         es_after_move: ES après le coup joué, pour le joueur.
         brilliance: Faits Stockfish du coup.
+        played_move_proba: Probabilité Toby du coup joué (0 s'il est absent).
 
     Returns:
         bool: True si le coup mérite `!!`.
@@ -190,7 +198,8 @@ def is_brilliant(
         >= BRILLIANT_RESCUE_GAIN_MIN - _EPSILON
     )
     difficult = brilliance.is_sacrifice or brilliance.is_quiet or brilliance.found_late
-    return near_best and unique and result and difficult
+    improbable = played_move_proba <= BRILLIANT_HUMAN_PROBA_MAX + _EPSILON
+    return near_best and unique and result and difficult and improbable
 
 
 @beartype
@@ -275,24 +284,63 @@ def _mover_es(info: chess.engine.InfoDict, turn: bool, elo: int) -> float:
 
 @beartype
 def reply_es(
-    board: Board, engine: chess.engine.SimpleEngine, elo: int
+    board: Board,
+    engine: chess.engine.SimpleEngine,
+    elo: int,
+    probs: dict[str, float],
+    cache: EngineCache | None = None,
 ) -> dict[str, float]:
-    """Évalue toutes les réponses légales d'une position.
+    """Évalue les réponses de Toby et la meilleure réponse de Stockfish.
+
+    Une réponse absente de `probs` a une probabilité nulle et ne compte pas dans
+    `P_err` : seule la référence « meilleure réponse » doit rester exacte. Elle
+    vient d'une analyse `multipv=1` de la position ; les réponses de Toby sont
+    ensuite analysées avec `searchmoves`.
 
     Args:
         board: Position où l'adversaire est au trait.
         engine: Moteur UCI.
         elo: ELO de l'adversaire.
+        probs: Distribution Toby `{coup UCI: probabilité}` de l'adversaire.
+        cache: Cache disque des analyses, ou None.
 
     Returns:
-        dict[str, float]: `{coup UCI: ES de l'adversaire après ce coup}`.
+        dict[str, float]: `{coup UCI: ES de l'adversaire après ce coup}` pour la
+        meilleure réponse et les réponses légales de `probs`.
     """
-    count = board.legal_moves.count()
-    if count == 0:
-        return {}
-    infos = engine.analyse(
-        board, chess.engine.Limit(depth=CANDIDATE_DEPTH), multipv=count
+    asked = sorted(uci for uci in probs if Move.from_uci(uci) in board.legal_moves)
+    key = {
+        "fen": board.fen(),
+        "elo": elo,
+        "profondeur": CANDIDATE_DEPTH,
+        "coups": asked,
+        "moteur": engine_identity(engine) if cache is not None else "",
+    }
+    return memoized(
+        cache, "reply_es", key, lambda: _reply_es(board, engine, elo, asked)
     )
+
+
+@beartype
+def _reply_es(
+    board: Board, engine: chess.engine.SimpleEngine, elo: int, asked: list[str]
+) -> dict[str, float]:
+    """Analyse la meilleure réponse, puis les réponses `asked` (UCI)."""
+    if board.legal_moves.count() == 0:
+        return {}
+    limit = chess.engine.Limit(depth=CANDIDATE_DEPTH)
+    infos = analyse(engine, board, limit, multipv=1)
+    if asked:
+        infos = [
+            *infos,
+            *analyse(
+                engine,
+                board,
+                limit,
+                multipv=len(asked),
+                root_moves=[Move.from_uci(uci) for uci in asked],
+            ),
+        ]
     return {
         info["pv"][0].uci(): _mover_es(info, board.turn, elo)
         for info in infos
@@ -307,6 +355,7 @@ def brilliance_facts(
     quick_best_move: Move,
     engine: chess.engine.SimpleEngine,
     elo: int,
+    cache: EngineCache | None = None,
 ) -> Brilliance | None:
     """Mesure l'unicité et la difficulté d'un coup (MultiPV 2 avant le coup).
 
@@ -316,13 +365,45 @@ def brilliance_facts(
         quick_best_move: Meilleur coup de l'analyse rapide de la position.
         engine: Moteur UCI.
         elo: ELO du joueur.
+        cache: Cache disque des analyses, ou None.
 
     Returns:
         Brilliance | None: Les faits, ou None si le joueur n'a aucune
         alternative (coup unique légal).
     """
-    infos = engine.analyse(
-        board_before, chess.engine.Limit(depth=CANDIDATE_DEPTH), multipv=2
+    key = {
+        "fen": board_before.fen(),
+        "coup": move.uci(),
+        "analyse_rapide": quick_best_move.uci(),
+        "elo": elo,
+        "profondeur": CANDIDATE_DEPTH,
+        "multipv": 2,
+        "moteur": engine_identity(engine) if cache is not None else "",
+    }
+    facts: Brilliance | None = memoized(
+        cache,
+        "brilliance_facts",
+        key,
+        lambda: _brilliance_facts(board_before, move, quick_best_move, engine, elo),
+        (
+            lambda facts: None if facts is None else asdict(facts),
+            lambda stored: None if stored is None else Brilliance(**stored),
+        ),
+    )
+    return facts
+
+
+@beartype
+def _brilliance_facts(
+    board_before: Board,
+    move: Move,
+    quick_best_move: Move,
+    engine: chess.engine.SimpleEngine,
+    elo: int,
+) -> Brilliance | None:
+    """Analyse MultiPV 2 de la position avant le coup (voir `brilliance_facts`)."""
+    infos = analyse(
+        engine, board_before, chess.engine.Limit(depth=CANDIDATE_DEPTH), multipv=2
     )
     lines = [
         (info["pv"][0], _mover_es(info, board_before.turn, elo))

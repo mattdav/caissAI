@@ -16,6 +16,8 @@ import chess.engine
 from beartype import beartype
 from chess import WHITE, Board
 
+from .engine_cache import EngineCache, count, engine_identity, memoized
+
 DEFAULT_RATING_SOURCE: str = "FIDE"
 DEFAULT_TIME_CONTROL: str = "Classical"
 
@@ -139,6 +141,7 @@ class TobyEngine:
 
     Attributes:
         time_control: Cadence par défaut, quand le PGN n'en donne pas.
+        cache: Cache disque des distributions, ou None pour l'ignorer.
     """
 
     @beartype
@@ -147,6 +150,7 @@ class TobyEngine:
         engine: chess.engine.SimpleEngine,
         rating_source: str = DEFAULT_RATING_SOURCE,
         time_control: str = DEFAULT_TIME_CONTROL,
+        cache: EngineCache | None = None,
     ) -> None:
         """Fixe l'affichage de Toby et la source de classement.
 
@@ -154,9 +158,12 @@ class TobyEngine:
             engine: Moteur UCI déjà ouvert.
             rating_source: ``Rating Source`` (``FIDE``, ``Lichess Blitz``…).
             time_control: ``Time Control`` par défaut.
+            cache: Cache disque des distributions, ou None.
         """
         self._engine = engine
+        self._rating_source = rating_source
         self.time_control = time_control
+        self.cache = cache
         engine.configure({"Display": "Nibbler", "Rating Source": rating_source})
 
     @classmethod
@@ -166,6 +173,7 @@ class TobyEngine:
         command: str,
         rating_source: str = DEFAULT_RATING_SOURCE,
         time_control: str = DEFAULT_TIME_CONTROL,
+        cache: EngineCache | None = None,
     ) -> "TobyEngine":
         """Lance Toby.
 
@@ -173,6 +181,7 @@ class TobyEngine:
             command: Chemin de l'exécutable ou commande de lancement.
             rating_source: ``Rating Source``.
             time_control: ``Time Control`` par défaut.
+            cache: Cache disque des distributions, ou None.
 
         Returns:
             Le moteur prêt à répondre.
@@ -180,7 +189,7 @@ class TobyEngine:
         engine = chess.engine.SimpleEngine.popen_uci(
             launch_command(command), timeout=ENGINE_TIMEOUT_SECONDS
         )
-        return cls(engine, rating_source, time_control)
+        return cls(engine, rating_source, time_control, cache)
 
     @beartype
     def move_probs(
@@ -208,14 +217,32 @@ class TobyEngine:
             if board.turn == WHITE
             else (opponent_elo, player_elo)
         )
-        self._engine.configure(
-            {
-                "White Rating": white,
-                "Black Rating": black,
-                "Time Control": time_control_from_header(header_time_control)
-                or self.time_control,
-            }
+        options: dict[str, int | str] = {
+            "White Rating": white,
+            "Black Rating": black,
+            "Time Control": time_control_from_header(header_time_control)
+            or self.time_control,
+        }
+        key = {
+            "fen": board.fen(),
+            "blancs": white,
+            "noirs": black,
+            "source": self._rating_source,
+            "cadence": options["Time Control"],
+            "moteur": engine_identity(self._engine) if self.cache is not None else "",
+        }
+        return memoized(
+            self.cache,
+            "toby",
+            key,
+            lambda: self._analyse(board, options),
+            (dict, dict),
         )
+
+    def _analyse(self, board: Board, options: dict[str, int | str]) -> dict[str, float]:
+        """Interroge Toby sur la position."""
+        count("toby")
+        self._engine.configure(options)
         lines: list[str] = []
         # Une limite d'un nœud suffit : Toby rend alors son bloc final, alors
         # qu'une limite de temps le couperait au bloc provisoire.

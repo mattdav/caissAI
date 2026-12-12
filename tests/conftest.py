@@ -102,6 +102,11 @@ class FakeTobyUci(chess.engine.SimpleEngine):
         self.set_options: dict[str, Any] = {}
         self.calls: list[tuple[str, dict[str, Any]]] = []
 
+    @property
+    def id(self) -> dict[str, str]:
+        """Identité annoncée par le moteur simulé."""
+        return {"name": "Toby test"}
+
     def configure(self, options: Mapping[str, str | int | bool | None]) -> None:
         """Mémorise les options, comme le moteur."""
         self.set_options.update(options)
@@ -139,7 +144,7 @@ class FakeTobyUci(chess.engine.SimpleEngine):
 def make_fake_toby(
     distribution: dict[str, float] | None = None,
     lines: list[str] | None = None,
-    **kwargs: str,
+    **kwargs: Any,
 ) -> tuple[TobyEngine, FakeTobyUci]:
     """Toby au-dessus d'un moteur UCI simulé.
 

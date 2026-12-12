@@ -13,6 +13,7 @@ from openai import OpenAI
 from tqdm import tqdm
 
 from caissAI.bin import llm_comments
+from caissAI.bin.engine_cache import EngineCache
 from caissAI.bin.game_analyzer import process_game
 from caissAI.bin.moments import annotated_plies, player_color, write_moments_json
 from caissAI.bin.paths import resolve_data_dir
@@ -99,6 +100,7 @@ def comment_games_from_file(
     moments_json: Path | None = None,
     deep_comments: int = 0,
     batch: bool = False,
+    engine_cache: EngineCache | None = None,
 ) -> None:
     """Annote des parties sélectionnées depuis un fichier PGN arbitraire.
 
@@ -120,6 +122,8 @@ def comment_games_from_file(
             partie, résumé compris). 0 : résumé seul, comportement historique.
         batch: Si True, envoie les parties par l'API Batch d'OpenAI et écrit
             les résultats une fois le lot terminé.
+        engine_cache: Cache disque des analyses de Stockfish ; None l'ignore (celui
+            de Toby est porté par `toby`).
     """
     all_games = read_games_from_file(pgn_path)
     if not all_games:
@@ -177,6 +181,7 @@ def comment_games_from_file(
                 batch_out=pending,
                 questions=asked,
                 source_pgn=source_pgn,
+                engine_cache=engine_cache,
             )
             if moments is not None:
                 moments_games.append(
@@ -212,6 +217,7 @@ def comment_game_from_input_dir(
     moments_json: Path | None = None,
     deep_comments: int = 0,
     batch: bool = False,
+    engine_cache: EngineCache | None = None,
 ) -> None:
     """Mode classique : annote tous les PGN du répertoire input/.
 
@@ -230,6 +236,8 @@ def comment_game_from_input_dir(
             partie, résumé compris). 0 : résumé seul, comportement historique.
         batch: Si True, envoie les parties par l'API Batch d'OpenAI et écrit
             les résultats une fois le lot terminé.
+        engine_cache: Cache disque des analyses de Stockfish ; None l'ignore (celui
+            de Toby est porté par `toby`).
     """
     moments_games: list[dict[str, Any]] = []
     deferred: _Deferred = []
@@ -272,6 +280,7 @@ def comment_game_from_input_dir(
                         batch_out=pending,
                         questions=asked,
                         source_pgn=source_pgn,
+                        engine_cache=engine_cache,
                     )
                     if moments is not None:
                         moments_games.append(

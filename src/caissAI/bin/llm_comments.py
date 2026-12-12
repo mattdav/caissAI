@@ -625,7 +625,45 @@ def request_comments(client: OpenAI, body: dict[str, Any], game_label: str = "")
         Texte JSON de la réponse.
     """
     _log.info("Appel API OpenAI (commentaires qualitatifs) : %s", game_label)
-    return str(client.responses.create(**body).output_text)
+    response = client.responses.create(**body)
+    log_usage(response, game_label)
+    return str(response.output_text)
+
+
+@beartype
+def log_usage(response: Any, game_label: str) -> None:
+    """Journalise les tokens d'une réponse de l'API Responses (`usage`).
+
+    Args:
+        response: Réponse du client, ou corps d'une réponse du mode Batch.
+        game_label: Libellé de la partie (ou de la requête) pour le journal.
+    """
+    usage = (
+        response.get("usage")
+        if isinstance(response, dict)
+        else getattr(response, "usage", None)
+    )
+    if usage is None:
+        _log.info("Tokens OpenAI %s : usage absent de la réponse", game_label)
+        return
+
+    def field(owner: Any, name: str) -> int:
+        value = owner.get(name) if isinstance(owner, dict) else getattr(owner, name, 0)
+        return int(value or 0)
+
+    def detail(name: str, sub: str) -> int:
+        owner = usage.get(name) if isinstance(usage, dict) else getattr(usage, name, 0)
+        return field(owner or {}, sub)
+
+    _log.info(
+        "Tokens OpenAI %s : entrée %d (dont %d en cache), "
+        "sortie %d (dont %d de raisonnement)",
+        game_label,
+        field(usage, "input_tokens"),
+        detail("input_tokens_details", "cached_tokens"),
+        field(usage, "output_tokens"),
+        detail("output_tokens_details", "reasoning_tokens"),
+    )
 
 
 @beartype
@@ -718,6 +756,7 @@ def run_batch(client: OpenAI, pendings: list[PendingGame]) -> dict[str, str]:
         response = record.get("response") or {}
         if response.get("status_code") == 200:
             texts[record["custom_id"]] = extract_output_text(response["body"])
+            log_usage(response["body"], record["custom_id"])
         else:
             _log.warning(
                 "Requête %s en erreur : %s", record["custom_id"], record.get("error")

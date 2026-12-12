@@ -78,7 +78,9 @@ def _fake_move_probs(df: pd.DataFrame, model: Any) -> pd.DataFrame:
     )
 
 
-def _fake_evaluate(df: pd.DataFrame, engine_path: Path, workers: int) -> pd.DataFrame:
+def _fake_evaluate(
+    df: pd.DataFrame, engine_path: Path, workers: int, cache: Any = None
+) -> pd.DataFrame:
     def score(node: Any, i: int) -> PovScore:
         return PovScore(Cp((i * 37) % 200 - 100), node.board().turn)
 

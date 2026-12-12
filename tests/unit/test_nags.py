@@ -1,6 +1,5 @@
 """Tests des critères `!?` et `!!` (caissAI.bin.nags), évaluations simulées."""
 
-import inspect
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -111,6 +110,14 @@ def test_speculative_seuil_relatif() -> None:
     assert passes_p_err_thresholds(net)
 
 
+def test_piegeux_seuil_p_err_recale() -> None:
+    minimum = nags.SPECULATIVE_P_ERR_MIN
+    for p_error, expected in ((minimum + 0.01, True), (minimum - 0.01, False)):
+        replies = _replies(("a", p_error, _LOSING), ("b", 1 - p_error, _GOOD))
+        assert p_err(replies) == pytest.approx(p_error)
+        assert passes_p_err_thresholds(replies) is expected
+
+
 def test_speculative_filtre_loufoque() -> None:
     # Une réponse qui perd >= 0,30 d'ES (pièce en prise) n'entre pas dans P_err.
     played = _replies(
@@ -205,56 +212,33 @@ def test_brilliant_coup_tranquille() -> None:
     assert chess.pgn.NAG_BRILLIANT_MOVE in _after_300()
 
 
-def test_brilliant_independant_de_toby() -> None:
-    # Le coup a 90 % de probabilité Toby : `!!` quand même, rien de Toby n'entre.
-    game = chess.pgn.Game()
-    game.headers["WhiteElo"] = game.headers["BlackElo"] = str(_ELO)
-    node = game.add_variation(Move.from_uci("e2e4"))
-    node = node.add_variation(Move.from_uci("d7d5"))
-    node = node.add_variation(Move.from_uci("g1f3"))
-    played = Move.from_uci("g1f3")
-    scores = {
-        "before_move_score": PovScore(Cp(300), chess.WHITE),
-        "played_move_eval.score": PovScore(Cp(300), chess.WHITE),
-    }
-    for proba in (0.05, 0.90):
-        df = pd.DataFrame(
-            [
-                {
-                    "node": node,
-                    "played_move": played,
-                    "is_forced": False,
-                    "player_elo": _ELO,
-                    "opponent_elo": _ELO,
-                    "best_move_variation": [played],
-                    "quick_best_move_before": played,
-                    "next_move_probs": None,
-                    "played_move_proba": proba,
-                    "move_probs": {"g1f3": proba},
-                    **scores,
-                }
-            ]
-        )
-        with patch.object(
-            chess.engine.SimpleEngine,
-            "popen_uci",
-            return_value=_lines_engine([("g1f3", 300), ("b1c3", -100)]),
-        ):
-            df = evaluate_candidates(df, Path("stockfish"), make_fake_toby()[0], 1)
-        row = df.iloc[0]
-        assert row["trap"] is None
-        result = get_nags(
-            is_forced=False,
-            two_moves_before_score=scores["before_move_score"],
-            before_move_score=scores["before_move_score"],
-            after_move_score=scores["played_move_eval.score"],
-            player_elo=_ELO,
-            brilliance=row["brilliance"],
-        )
-        assert chess.pgn.NAG_BRILLIANT_MOVE in result["nag"]
-    for function in (nags.is_brilliant, nags.brilliance_facts):
-        assert not [p for p in inspect.signature(function).parameters if "prob" in p]
-    assert not [f for f in Brilliance.__dataclass_fields__ if "prob" in f]
+def _brilliant_nag(proba: float) -> bool:
+    """`!!` d'un coup à +300 cp, tranquille et unique, joué avec `proba` selon Toby."""
+    result = get_nags(
+        is_forced=False,
+        two_moves_before_score=PovScore(Cp(300), chess.WHITE),
+        before_move_score=PovScore(Cp(300), chess.WHITE),
+        after_move_score=PovScore(Cp(300), chess.WHITE),
+        player_elo=_ELO,
+        brilliance=_quiet_unique(),
+        played_move_proba=proba,
+    )
+    return chess.pgn.NAG_BRILLIANT_MOVE in result["nag"]
+
+
+def test_brillant_exige_coup_improbable() -> None:
+    brilliance = Brilliance(0.75, 0.40, True, True, True)
+    assert nags.is_brilliant(0.75, 0.75, brilliance, 0.05)
+    assert not nags.is_brilliant(0.75, 0.75, brilliance, 0.50)
+    assert _brilliant_nag(0.05)
+    assert not _brilliant_nag(0.50)
+
+
+def test_brillant_seuil_humain_inclus() -> None:
+    brilliance = Brilliance(0.75, 0.40, True, True, True)
+    proba = nags.BRILLIANT_HUMAN_PROBA_MAX
+    assert nags.is_brilliant(0.75, 0.75, brilliance, proba)
+    assert not nags.is_brilliant(0.75, 0.75, brilliance, proba + 0.01)
 
 
 def test_brilliant_pas_coup_unique() -> None:
@@ -283,18 +267,26 @@ def test_brilliant_pas_coup_unique() -> None:
 def test_brilliant_sans_difficulte() -> None:
     # Coup unique et gagnant, mais ni sacrifice, ni tranquille, ni tardif.
     brilliance = Brilliance(0.75, 0.40, False, False, False)
-    assert not nags.is_brilliant(0.75, 0.75, brilliance)
-    assert nags.is_brilliant(0.75, 0.75, Brilliance(0.75, 0.40, False, False, True))
+    assert not nags.is_brilliant(0.75, 0.75, brilliance, 0.0)
+    assert nags.is_brilliant(
+        0.75, 0.75, Brilliance(0.75, 0.40, False, False, True), 0.0
+    )
 
 
 def test_brilliant_position_sauvee() -> None:
     # ES après le coup < 0,5 mais gain >= 0,20 sur le 2e coup : résultat accepté.
-    assert nags.is_brilliant(0.45, 0.45, Brilliance(0.45, 0.10, False, False, True))
-    assert not nags.is_brilliant(0.45, 0.45, Brilliance(0.45, 0.30, False, False, True))
+    assert nags.is_brilliant(
+        0.45, 0.45, Brilliance(0.45, 0.10, False, False, True), 0.0
+    )
+    assert not nags.is_brilliant(
+        0.45, 0.45, Brilliance(0.45, 0.30, False, False, True), 0.0
+    )
 
 
 def test_brilliant_coup_loin_du_meilleur() -> None:
-    assert not nags.is_brilliant(0.75, 0.70, Brilliance(0.75, 0.40, True, True, True))
+    assert not nags.is_brilliant(
+        0.75, 0.70, Brilliance(0.75, 0.40, True, True, True), 0.0
+    )
 
 
 _FOU_A4 = "r1bqk2r/2p1bppp/p1np1n2/1p2p3/B3P3/5N1P/PPPP1PP1/RNBQR1K1 w kq - 0 8"
@@ -370,8 +362,13 @@ def test_candidat_piege_evalue_apres_le_meilleur_coup() -> None:
     others = [m.uci() for m in after_played.legal_moves if m.uci() != first]
     played_probs = {first: 0.1, **{m: 0.9 / len(others) for m in others}}
 
-    def analyse(board: Board, limit: Any, multipv: int | None = None) -> Any:
-        legal = list(board.legal_moves)
+    def analyse(
+        board: Board,
+        limit: Any,
+        multipv: int | None = None,
+        root_moves: list[Move] | None = None,
+    ) -> Any:
+        legal = [m for m in board.legal_moves if root_moves is None or m in root_moves]
         return [
             {"pv": [m], "score": PovScore(Cp(0 if i == 0 else -200), board.turn)}
             for i, m in enumerate(legal[:multipv])
