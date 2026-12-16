@@ -116,9 +116,9 @@ Plus l'ELO est élevé, plus la courbe est abrupte.
 | Delta ES ≤ −0.20 **et** delta avantage ≥ 3 | `??` Gaffe |
 | Delta ES ≤ −0.20 **ou** (≤ −0.10 et delta ≥ 2) | `?` Erreur |
 | Delta ES ≤ −0.05 et delta ≥ 1 | `?!` Douteux |
-| Stockfish seul (`nags.is_brilliant`) : coup à ≤ 0.02 d'ES du meilleur, écart ≥ 0.15 avec le 2e coup (MultiPV 2), ES ≥ 0.5 (ou gain ≥ 0.20 sur le 2e coup), et sacrifice, coup tranquille ou coup absent de l'analyse rapide | `!!` Brillant |
+| Stockfish seul (`nags.is_brilliant`) : coup à ≤ 0.02 d'ES du meilleur, écart ≥ 0.15 avec le 2e coup (MultiPV 2), probabilité Toby du coup joué ≤ 0.10 (CAI-010), ES ≥ 0.5 (ou gain ≥ 0.20 sur le 2e coup), et sacrifice, coup tranquille ou coup absent de l'analyse rapide | `!!` Brillant |
 | +ES ≥ 0.10 sur 2 coups, delta ≥ 2 | `!` Bon coup |
-| `P_err` (`nags.is_speculative`) : coup à ≤ 0.05 d'ES du meilleur, `P_err` après le coup − `P_err` après le meilleur coup ≥ 0.25, `P_err` ≥ 0.40, réponse adverse la plus probable perdante ⇒ ≥ 2× la 2e, réponses perdant ≥ 0.30 d'ES écartées | `!?` Piégeux |
+| `P_err` (`nags.is_speculative`) : coup à ≤ 0.05 d'ES du meilleur, `P_err` après le coup − `P_err` après le meilleur coup ≥ 0.10, `P_err` ≥ 0.10 (CAI-010), réponse adverse la plus probable perdante ⇒ ≥ 2× la 2e, réponses perdant ≥ 0.30 d'ES écartées | `!?` Piégeux |
 
 `P_err` est la somme des probabilités Toby des réponses adverses qui perdent au
 moins 0.10 d'ES (et moins de 0.30) par rapport à la meilleure réponse. Les seuils

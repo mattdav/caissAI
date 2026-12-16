@@ -22,9 +22,9 @@ from .utils import get_es
 # `!?` : le coup n'est pas une erreur (perte d'ES maximale vs le meilleur coup).
 SPECULATIVE_LOSS_MAX: float = 0.05
 # `!?` : `P_err(après le coup) − P_err(après le meilleur coup)` minimal.
-SPECULATIVE_P_ERR_DELTA_MIN: float = 0.25
+SPECULATIVE_P_ERR_DELTA_MIN: float = 0.10
 # `!?` : seuil absolu sur `P_err(après le coup)`.
-SPECULATIVE_P_ERR_MIN: float = 0.40
+SPECULATIVE_P_ERR_MIN: float = 0.10
 # `!?` : la réponse la plus probable, si elle perd, vaut ce multiple de la 2e.
 SPECULATIVE_RATIO_MIN: float = 2.0
 # Une réponse est perdante si elle perd au moins cet ES vs la meilleure réponse…

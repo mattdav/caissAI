@@ -41,3 +41,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-10
 
 - CAI-011 : durées par étape et tokens LLM journalisés, cache disque des moteurs (`--no-engine-cache`), Toby paresseux, `reply_es` limité aux réponses de Toby plus la meilleure de Stockfish (SPEC-004). Change les annotations produites (à la marge).
+
+## 2026-12-16
+
+- CAI-010 : `!!` réservé aux coups que Toby donne à 10 % au plus (`BRILLIANT_HUMAN_PROBA_MAX`, commentaire citant la probabilité) ; seuils du `!?` recalés sur Toby (`P_err` ≥ 0,10, écart ≥ 0,10) d'après les mesures de SPEC-004. Change les annotations produites.

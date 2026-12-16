@@ -127,7 +127,10 @@ def test_speculative_filtre_loufoque() -> None:
     )
     assert "a" not in losing_replies(played)
     assert p_err(played) == pytest.approx(0.30)
-    assert chess.pgn.NAG_SPECULATIVE_MOVE not in _nags(trap=Trap(played, _CALM))
+    best = _replies(
+        ("a", 0.75, _GOOD), ("b", 0.25, _LOSING)
+    )  # écart avec le coup : 0,05
+    assert chess.pgn.NAG_SPECULATIVE_MOVE not in _nags(trap=Trap(played, best))
 
 
 def test_speculative_piege_vient_du_coup() -> None:

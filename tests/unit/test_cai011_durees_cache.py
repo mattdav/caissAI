@@ -173,7 +173,7 @@ def test_toby_meilleur_coup_si_seuils_passes() -> None:
     first = next(iter(after.legal_moves)).uci()
     others = [m.uci() for m in after.legal_moves if m.uci() != first]
     traps = {first: 0.1, **{m: 0.9 / len(others) for m in others}}  # P_err = 0.9
-    calm = {first: 0.9, others[0]: 0.1}  # P_err = 0.1 : le `!?` échoue
+    calm = {first: 0.95, others[0]: 0.05}  # P_err = 0.05 : le `!?` échoue
     for probs, expected_calls in ((calm, 0), (traps, 1)):
         toby, fake = make_fake_toby({"d2d4": 1.0})
         with patch.object(
