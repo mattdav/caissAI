@@ -124,7 +124,9 @@ def render_agreement(report: dict[str, Any]) -> str:
             f"| `{symbol}` | " + " | ".join(str(row[c]) for c in _COLONNES) + " |"
         )
     lines += [
-        f"| **Total** | {' | '.join(str(_sum(report['total'], c)) for c in _COLONNES)} |",
+        "| **Total** | "
+        + " | ".join(str(_sum(report["total"], c)) for c in _COLONNES)
+        + " |",
         "",
         "## Par partie",
         "",
@@ -180,7 +182,7 @@ def _gap_lines(move: dict[str, Any], symbol: str) -> list[str]:
         f"probabilité Toby {move['proba_toby']:.3f}",
         *(
             [
-                f"  - `!!` : "
+                "  - `!!` : "
                 + _criteria_text(move["criteres_brillant"], "non candidat"),
                 "  - `!?` : "
                 + _criteria_text(
