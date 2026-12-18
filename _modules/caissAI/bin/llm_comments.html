@@ -728,7 +728,48 @@
 <span class="sd">        Texte JSON de la réponse.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Appel API OpenAI (commentaires qualitatifs) : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">game_label</span><span class="p">)</span>
-    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">responses</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">)</span><span class="o">.</span><span class="n">output_text</span><span class="p">)</span></div>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">responses</span><span class="o">.</span><span class="n">create</span><span class="p">(</span><span class="o">**</span><span class="n">body</span><span class="p">)</span>
+    <span class="n">log_usage</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">game_label</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">output_text</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="log_usage">
+<a class="viewcode-back" href="../../../api/caissAI.bin.llm_comments.html#caissAI.bin.llm_comments.log_usage">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">log_usage</span><span class="p">(</span><span class="n">response</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">game_label</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Journalise les tokens d&#39;une réponse de l&#39;API Responses (`usage`).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        response: Réponse du client, ou corps d&#39;une réponse du mode Batch.</span>
+<span class="sd">        game_label: Libellé de la partie (ou de la requête) pour le journal.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">usage</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;usage&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="s2">&quot;usage&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">usage</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">&quot;Tokens OpenAI </span><span class="si">%s</span><span class="s2"> : usage absent de la réponse&quot;</span><span class="p">,</span> <span class="n">game_label</span><span class="p">)</span>
+        <span class="k">return</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">field</span><span class="p">(</span><span class="n">owner</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">owner</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">detail</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sub</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="n">owner</span> <span class="o">=</span> <span class="n">usage</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">usage</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">usage</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">field</span><span class="p">(</span><span class="n">owner</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">sub</span><span class="p">)</span>
+
+    <span class="n">_log</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+        <span class="s2">&quot;Tokens OpenAI </span><span class="si">%s</span><span class="s2"> : entrée </span><span class="si">%d</span><span class="s2"> (dont </span><span class="si">%d</span><span class="s2"> en cache), &quot;</span>
+        <span class="s2">&quot;sortie </span><span class="si">%d</span><span class="s2"> (dont </span><span class="si">%d</span><span class="s2"> de raisonnement)&quot;</span><span class="p">,</span>
+        <span class="n">game_label</span><span class="p">,</span>
+        <span class="n">field</span><span class="p">(</span><span class="n">usage</span><span class="p">,</span> <span class="s2">&quot;input_tokens&quot;</span><span class="p">),</span>
+        <span class="n">detail</span><span class="p">(</span><span class="s2">&quot;input_tokens_details&quot;</span><span class="p">,</span> <span class="s2">&quot;cached_tokens&quot;</span><span class="p">),</span>
+        <span class="n">field</span><span class="p">(</span><span class="n">usage</span><span class="p">,</span> <span class="s2">&quot;output_tokens&quot;</span><span class="p">),</span>
+        <span class="n">detail</span><span class="p">(</span><span class="s2">&quot;output_tokens_details&quot;</span><span class="p">,</span> <span class="s2">&quot;reasoning_tokens&quot;</span><span class="p">),</span>
+    <span class="p">)</span></div>
 
 
 
@@ -830,6 +871,7 @@
         <span class="n">response</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;response&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
         <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;status_code&quot;</span><span class="p">)</span> <span class="o">==</span> <span class="mi">200</span><span class="p">:</span>
             <span class="n">texts</span><span class="p">[</span><span class="n">record</span><span class="p">[</span><span class="s2">&quot;custom_id&quot;</span><span class="p">]]</span> <span class="o">=</span> <span class="n">extract_output_text</span><span class="p">(</span><span class="n">response</span><span class="p">[</span><span class="s2">&quot;body&quot;</span><span class="p">])</span>
+            <span class="n">log_usage</span><span class="p">(</span><span class="n">response</span><span class="p">[</span><span class="s2">&quot;body&quot;</span><span class="p">],</span> <span class="n">record</span><span class="p">[</span><span class="s2">&quot;custom_id&quot;</span><span class="p">])</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
                 <span class="s2">&quot;Requête </span><span class="si">%s</span><span class="s2"> en erreur : </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">record</span><span class="p">[</span><span class="s2">&quot;custom_id&quot;</span><span class="p">],</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;error&quot;</span><span class="p">)</span>

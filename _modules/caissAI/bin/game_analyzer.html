@@ -79,12 +79,14 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span><span class="p">,</span> <span class="n">Move</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">chess.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">PovScore</span><span class="p">,</span> <span class="n">SimpleEngine</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess.engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">Cp</span><span class="p">,</span> <span class="n">Mate</span><span class="p">,</span> <span class="n">PovScore</span><span class="p">,</span> <span class="n">SimpleEngine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess.pgn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Game</span><span class="p">,</span> <span class="n">GameNode</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">memoization</span><span class="w"> </span><span class="kn">import</span> <span class="n">cached</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">openai</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenAI</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">llm_comments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.durees</span><span class="w"> </span><span class="kn">import</span> <span class="n">GameTimer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.engine_cache</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineCache</span><span class="p">,</span> <span class="n">analyse</span><span class="p">,</span> <span class="n">engine_identity</span><span class="p">,</span> <span class="n">memoized</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.moments</span><span class="w"> </span><span class="kn">import</span> <span class="n">MOMENTS_K</span><span class="p">,</span> <span class="n">build_moments</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.nags</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BRILLIANT_BEST_TOLERANCE</span><span class="p">,</span>
@@ -273,7 +275,7 @@
     <span class="n">best_moves</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="n">depth</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">time</span> <span class="ow">in</span> <span class="n">times</span><span class="p">:</span>
-        <span class="n">info</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">time</span><span class="o">=</span><span class="n">time</span><span class="p">))</span>
+        <span class="n">info</span> <span class="o">=</span> <span class="n">analyse</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">time</span><span class="o">=</span><span class="n">time</span><span class="p">))</span>
         <span class="n">eval_score</span> <span class="o">=</span> <span class="n">get_es</span><span class="p">(</span><span class="n">elo</span><span class="p">,</span> <span class="n">info</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">white</span><span class="p">()</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">mate_score</span><span class="o">=</span><span class="mi">10000</span><span class="p">))</span>
         <span class="n">best_move</span> <span class="o">=</span> <span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
         <span class="n">evals</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">eval_score</span><span class="p">)</span>
@@ -311,17 +313,42 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        dict: a dictionary containing the two best variations and their score.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">info</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">))</span>
+    <span class="n">info</span> <span class="o">=</span> <span class="n">analyse</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">depth</span><span class="p">))</span>
     <span class="n">eval_result</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;variation&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">],</span> <span class="s2">&quot;score&quot;</span><span class="p">:</span> <span class="n">info</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">]}</span>
     <span class="k">return</span> <span class="n">eval_result</span></div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_encode_evaluation</span><span class="p">(</span><span class="n">evaluation</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Forme JSON d&#39;une évaluation de `evaluate_position`.&quot;&quot;&quot;</span>
+    <span class="n">relative</span> <span class="o">=</span> <span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">relative</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;variation&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">move</span><span class="o">.</span><span class="n">uci</span><span class="p">()</span> <span class="k">for</span> <span class="n">move</span> <span class="ow">in</span> <span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;variation&quot;</span><span class="p">]],</span>
+        <span class="s2">&quot;cp&quot;</span><span class="p">:</span> <span class="n">relative</span><span class="o">.</span><span class="n">cp</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">relative</span><span class="p">,</span> <span class="n">Cp</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;mat&quot;</span><span class="p">:</span> <span class="n">relative</span><span class="o">.</span><span class="n">moves</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">relative</span><span class="p">,</span> <span class="n">Mate</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;trait&quot;</span><span class="p">:</span> <span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">turn</span><span class="p">,</span>
+        <span class="s2">&quot;analyse_rapide&quot;</span><span class="p">:</span> <span class="n">evaluation</span><span class="p">[</span><span class="s2">&quot;quick_best_move&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">uci</span><span class="p">(),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decode_evaluation</span><span class="p">(</span><span class="n">stored</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Évaluation de `evaluate_position` relue de sa forme JSON.&quot;&quot;&quot;</span>
+    <span class="n">relative</span> <span class="o">=</span> <span class="n">Cp</span><span class="p">(</span><span class="n">stored</span><span class="p">[</span><span class="s2">&quot;cp&quot;</span><span class="p">])</span> <span class="k">if</span> <span class="n">stored</span><span class="p">[</span><span class="s2">&quot;mat&quot;</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Mate</span><span class="p">(</span><span class="n">stored</span><span class="p">[</span><span class="s2">&quot;mat&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;variation&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="n">uci</span><span class="p">)</span> <span class="k">for</span> <span class="n">uci</span> <span class="ow">in</span> <span class="n">stored</span><span class="p">[</span><span class="s2">&quot;variation&quot;</span><span class="p">]],</span>
+        <span class="s2">&quot;score&quot;</span><span class="p">:</span> <span class="n">PovScore</span><span class="p">(</span><span class="n">relative</span><span class="p">,</span> <span class="n">stored</span><span class="p">[</span><span class="s2">&quot;trait&quot;</span><span class="p">]),</span>
+        <span class="s2">&quot;quick_best_move&quot;</span><span class="p">:</span> <span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="n">stored</span><span class="p">[</span><span class="s2">&quot;analyse_rapide&quot;</span><span class="p">]),</span>
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="evaluate_position">
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_position">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_position</span><span class="p">(</span>
-    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span>
+    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span>
+    <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Assess a position according to its complexity.</span>
 
@@ -329,15 +356,33 @@
 <span class="sd">        board (Board): The position to analyse.</span>
 <span class="sd">        elo (int): The player&#39;s ELO.</span>
 <span class="sd">        engine (chess.engine.SimpleEngine): The engine to use.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the evaluations. The depth</span>
+<span class="sd">            comes from two time-limited analyses, so a cached position keeps</span>
+<span class="sd">            the same evaluation from one run to the next.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        dict: A dictionary containing the best variation, its score and the best</span>
 <span class="sd">        move of the quick analysis (`quick_best_move`).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">depth</span><span class="p">,</span> <span class="n">quick_best_move</span> <span class="o">=</span> <span class="n">get_position_depth</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
-    <span class="n">eval_result</span> <span class="o">=</span> <span class="n">get_eval</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">depth</span><span class="p">)</span>
-    <span class="n">eval_result</span><span class="p">[</span><span class="s2">&quot;quick_best_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">quick_best_move</span>
-    <span class="k">return</span> <span class="n">eval_result</span></div>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">compute</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+        <span class="n">depth</span><span class="p">,</span> <span class="n">quick_best_move</span> <span class="o">=</span> <span class="n">get_position_depth</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+        <span class="n">eval_result</span> <span class="o">=</span> <span class="n">get_eval</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">depth</span><span class="p">)</span>
+        <span class="n">eval_result</span><span class="p">[</span><span class="s2">&quot;quick_best_move&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">quick_best_move</span>
+        <span class="k">return</span> <span class="n">eval_result</span>
+
+    <span class="n">key</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">board</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+        <span class="s2">&quot;elo&quot;</span><span class="p">:</span> <span class="n">elo</span><span class="p">,</span>
+        <span class="s2">&quot;moteur&quot;</span><span class="p">:</span> <span class="n">engine_identity</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span> <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">memoized</span><span class="p">(</span>
+        <span class="n">cache</span><span class="p">,</span>
+        <span class="s2">&quot;evaluate_position&quot;</span><span class="p">,</span>
+        <span class="n">key</span><span class="p">,</span>
+        <span class="n">compute</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">_encode_evaluation</span><span class="p">,</span> <span class="n">_decode_evaluation</span><span class="p">),</span>
+    <span class="p">)</span></div>
 
 
 
@@ -345,13 +390,16 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_row">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">process_row</span><span class="p">(</span>
-    <span class="n">row_data</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">GameNode</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">Move</span><span class="p">,</span> <span class="n">Move</span><span class="p">],</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="n">row_data</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">GameNode</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="n">Move</span><span class="p">,</span> <span class="n">Move</span><span class="p">],</span>
+    <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Get position and likeliest position evaluations.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        row_data (tuple): List with needed infos.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the evaluations.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        dict[str, Any]: Dictionary with the two evaluations.</span>
@@ -360,7 +408,9 @@
     <span class="n">engine</span> <span class="o">=</span> <span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">engine_path</span><span class="p">))</span>
     <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Threads&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;Hash&quot;</span><span class="p">:</span> <span class="mi">256</span><span class="p">})</span>
     <span class="n">evals</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="n">evals</span><span class="p">[</span><span class="s2">&quot;played_move_eval&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">evaluate_position</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+    <span class="n">evals</span><span class="p">[</span><span class="s2">&quot;played_move_eval&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">evaluate_position</span><span class="p">(</span>
+        <span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">cache</span>
+    <span class="p">)</span>
     <span class="n">evals</span><span class="p">[</span><span class="s2">&quot;likeliest_move_eval&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">evals</span><span class="p">[</span><span class="s2">&quot;played_move_eval&quot;</span><span class="p">]</span>
     <span class="k">if</span> <span class="n">played_move</span> <span class="o">!=</span> <span class="n">likeliest_move</span><span class="p">:</span>
         <span class="c1"># Build the likeliest board by copying the parent board and pushing the</span>
@@ -369,7 +419,7 @@
         <span class="n">likeliest_board</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
         <span class="n">likeliest_board</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">likeliest_move</span><span class="p">)</span>
         <span class="n">evals</span><span class="p">[</span><span class="s2">&quot;likeliest_move_eval&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">evaluate_position</span><span class="p">(</span>
-            <span class="n">likeliest_board</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">engine</span>
+            <span class="n">likeliest_board</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">cache</span>
         <span class="p">)</span>
     <span class="n">engine</span><span class="o">.</span><span class="n">quit</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">evals</span></div>
@@ -380,7 +430,10 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_game">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_game</span><span class="p">(</span>
-    <span class="n">df_game</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">df_game</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Process each node of the game to get its evaluations.</span>
 
@@ -388,6 +441,7 @@
 <span class="sd">        df_game (pd.DataFrame): Dataframe of the game.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
 <span class="sd">        workers (int): Number of CPU workers to use in parallel.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the evaluations.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        pd.DataFrame: The dataframe with evaluations added.</span>
@@ -399,7 +453,7 @@
             <span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">,</span> <span class="s2">&quot;player_elo&quot;</span><span class="p">,</span> <span class="s2">&quot;played_move&quot;</span><span class="p">,</span> <span class="s2">&quot;likeliest_move&quot;</span><span class="p">]</span>
         <span class="p">]</span><span class="o">.</span><span class="n">itertuples</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
     <span class="p">]</span>
-    <span class="n">process_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">process_row</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">)</span>
+    <span class="n">process_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">process_row</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">cache</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
         <span class="n">evals</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">executor</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">process_func</span><span class="p">,</span> <span class="n">row_data</span><span class="p">))</span>
     <span class="n">df_evals</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">json_normalize</span><span class="p">(</span><span class="n">evals</span><span class="p">)</span>
@@ -420,6 +474,7 @@
     <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
     <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">played_move_proba</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Compare the player&#39;s move performance with the best one.</span>
 <span class="sd">    We use the two following references to classify a move.</span>
@@ -434,8 +489,9 @@
 <span class="sd">    A blunder reduces the player&#39;s advantage by a magnitude of 3 or more and</span>
 <span class="sd">    its expected score by at least 0.2.</span>
 <span class="sd">    A move is defined as brilliant (`!!`, see `nags.is_brilliant`, Stockfish only)</span>
-<span class="sd">    if it is nearly the best move, nearly the only one, leads to a good result and</span>
-<span class="sd">    is objectively difficult (sacrifice, quiet move, found late by the engine).</span>
+<span class="sd">    if it is nearly the best move, nearly the only one, leads to a good result,</span>
+<span class="sd">    is objectively difficult (sacrifice, quiet move, found late by the engine)</span>
+<span class="sd">    and Toby gives it a low probability (`BRILLIANT_HUMAN_PROBA_MAX`).</span>
 
 <span class="sd">    A move is defined as good if :</span>
 
@@ -459,6 +515,7 @@
 <span class="sd">        and after the best move, None if the move is not a candidate.</span>
 <span class="sd">        brilliance (Brilliance, optional): The Stockfish facts of the move,</span>
 <span class="sd">        None if the move is not a candidate.</span>
+<span class="sd">        played_move_proba (float): Toby&#39;s probability of the played move.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        dict: A dictionary with all needed informations.</span>
@@ -505,10 +562,11 @@
         <span class="k">elif</span> <span class="n">es_after_before_delta</span> <span class="o">&lt;=</span> <span class="o">-</span><span class="mf">0.05</span> <span class="ow">and</span> <span class="n">adv_after_before_delta</span> <span class="o">&gt;=</span> <span class="mi">1</span><span class="p">:</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_DUBIOUS_MOVE</span><span class="p">]</span>
         <span class="k">elif</span> <span class="n">brilliance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">is_brilliant</span><span class="p">(</span>
-            <span class="n">es_before_move</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">,</span> <span class="n">brilliance</span>
+            <span class="n">es_before_move</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">,</span> <span class="n">brilliance</span><span class="p">,</span> <span class="n">played_move_proba</span>
         <span class="p">):</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BRILLIANT_MOVE</span><span class="p">]</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_gap&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_best</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+            <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_proba&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">played_move_proba</span>
             <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_reasons&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
                 <span class="n">reason</span>
                 <span class="k">for</span> <span class="n">reason</span><span class="p">,</span> <span class="n">present</span> <span class="ow">in</span> <span class="p">(</span>
@@ -573,7 +631,9 @@
             <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;brilliant_gap&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">% d&#39;espérance de gain pour &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;les </span><span class="si">{</span><span class="n">player_color</span><span class="si">}</span><span class="s2"> ; &quot;</span>
             <span class="o">+</span> <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">reasons</span><span class="p">[</span><span class="n">reason</span><span class="p">]</span> <span class="k">for</span> <span class="n">reason</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;brilliant_reasons&quot;</span><span class="p">])</span>
-            <span class="o">+</span> <span class="s2">&quot;.&quot;</span>
+            <span class="o">+</span> <span class="s2">&quot;. Coup joué par environ &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="mi">100</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">nag_dict</span><span class="p">[</span><span class="s1">&#39;brilliant_proba&#39;</span><span class="p">]</span><span class="si">:</span><span class="s2">.0f</span><span class="si">}</span><span class="s2">% des joueurs de ce niveau &quot;</span>
+            <span class="s2">&quot;selon Toby.&quot;</span>
         <span class="p">)</span>
     <span class="k">elif</span> <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_GOOD_MOVE</span> <span class="ow">in</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]:</span>
         <span class="n">comment</span> <span class="o">=</span> <span class="p">(</span>
@@ -708,6 +768,7 @@
         <span class="s2">&quot;résumer les réussites et les erreurs de noirs ainsi que ce qu&#39;ils &quot;</span>
         <span class="s2">&quot;doivent améliorer.&quot;</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="n">llm_comments</span><span class="o">.</span><span class="n">log_usage</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="s2">&quot;résumé&quot;</span><span class="p">)</span>
     <span class="n">game</span><span class="o">.</span><span class="n">end</span><span class="p">()</span><span class="o">.</span><span class="n">comment</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">&quot; - </span><span class="si">{</span><span class="n">response</span><span class="o">.</span><span class="n">output_text</span><span class="si">}</span><span class="s2">&quot;</span>
     <span class="k">return</span> <span class="n">game</span></div>
 
@@ -724,7 +785,6 @@
     <span class="n">player_elo</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">opponent_elo</span><span class="p">:</span> <span class="nb">int</span>
     <span class="n">played_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
-    <span class="n">best_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
     <span class="n">brilliant</span><span class="p">:</span> <span class="nb">bool</span>
 
 
@@ -743,41 +803,44 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.process_candidate">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">process_candidate</span><span class="p">(</span>
-    <span class="n">candidate</span><span class="p">:</span> <span class="n">_Candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span>
-<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate a candidate move with Stockfish.</span>
+    <span class="n">candidate</span><span class="p">:</span> <span class="n">_Candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Replies</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate the played move of a candidate with Stockfish.</span>
 
-<span class="sd">    The replies after the best move are only evaluated if the replies after the</span>
-<span class="sd">    played move already pass the absolute and relative thresholds of `!?`.</span>
+<span class="sd">    Toby is not asked for the position after the best move here: it is only</span>
+<span class="sd">    needed if the replies after the played move already pass the absolute and</span>
+<span class="sd">    relative thresholds of `!?` (see `complete_trap`).</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        candidate (_Candidate): The move and its context.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the evaluations.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        tuple: The `Trap` (None if not a `!?` candidate) and the `Brilliance`</span>
-<span class="sd">        (None if not a `!!` candidate).</span>
+<span class="sd">        tuple: The replies after the played move (None if not a `!?` candidate</span>
+<span class="sd">        or if they fail the thresholds) and the `Brilliance` (None if not a</span>
+<span class="sd">        `!!` candidate).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">assert</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
     <span class="n">board_before</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
     <span class="n">engine</span> <span class="o">=</span> <span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">engine_path</span><span class="p">))</span>
     <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Threads&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;Hash&quot;</span><span class="p">:</span> <span class="mi">256</span><span class="p">})</span>
-    <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">played</span><span class="p">:</span> <span class="n">Replies</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">try</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">candidate</span><span class="o">.</span><span class="n">best_probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">played</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">replies</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
                 <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span><span class="p">,</span>
-                <span class="n">reply_es</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span> <span class="n">engine</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">),</span>
+                <span class="n">reply_es</span><span class="p">(</span>
+                    <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">board</span><span class="p">(),</span>
+                    <span class="n">engine</span><span class="p">,</span>
+                    <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">,</span>
+                    <span class="n">candidate</span><span class="o">.</span><span class="n">played_probs</span><span class="p">,</span>
+                    <span class="n">cache</span><span class="p">,</span>
+                <span class="p">),</span>
             <span class="p">)</span>
-            <span class="k">if</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">played</span><span class="p">):</span>
-                <span class="n">board_best</span> <span class="o">=</span> <span class="n">board_before</span><span class="o">.</span><span class="n">copy</span><span class="p">(</span><span class="n">stack</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-                <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">best_move</span><span class="p">)</span>
-                <span class="n">best</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
-                    <span class="n">candidate</span><span class="o">.</span><span class="n">best_probs</span><span class="p">,</span>
-                    <span class="n">reply_es</span><span class="p">(</span><span class="n">board_best</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">),</span>
-                <span class="p">)</span>
-                <span class="n">trap</span> <span class="o">=</span> <span class="n">Trap</span><span class="p">(</span><span class="n">played</span><span class="p">,</span> <span class="n">best</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">replies</span><span class="p">):</span>
+                <span class="n">played</span> <span class="o">=</span> <span class="n">replies</span>
         <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">brilliant</span><span class="p">:</span>
             <span class="n">brilliance</span> <span class="o">=</span> <span class="n">brilliance_facts</span><span class="p">(</span>
                 <span class="n">board_before</span><span class="p">,</span>
@@ -785,10 +848,49 @@
                 <span class="n">candidate</span><span class="o">.</span><span class="n">quick_best_move</span><span class="p">,</span>
                 <span class="n">engine</span><span class="p">,</span>
                 <span class="n">candidate</span><span class="o">.</span><span class="n">player_elo</span><span class="p">,</span>
+                <span class="n">cache</span><span class="p">,</span>
             <span class="p">)</span>
     <span class="k">finally</span><span class="p">:</span>
         <span class="n">engine</span><span class="o">.</span><span class="n">quit</span><span class="p">()</span>
-    <span class="k">return</span> <span class="n">trap</span><span class="p">,</span> <span class="n">brilliance</span></div>
+    <span class="k">return</span> <span class="n">played</span><span class="p">,</span> <span class="n">brilliance</span></div>
+
+
+
+<div class="viewcode-block" id="complete_trap">
+<a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.complete_trap">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">complete_trap</span><span class="p">(</span>
+    <span class="n">candidate</span><span class="p">:</span> <span class="n">_Candidate</span><span class="p">,</span>
+    <span class="n">played</span><span class="p">:</span> <span class="n">Replies</span><span class="p">,</span>
+    <span class="n">best_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Trap</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Evaluate the replies after the best move and build the `Trap`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        candidate (_Candidate): The move and its context.</span>
+<span class="sd">        played (Replies): The replies after the played move.</span>
+<span class="sd">        best_probs (dict): Toby&#39;s distribution after the best move.</span>
+<span class="sd">        engine_path (Path): Path to the engine.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the evaluations.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Trap: The replies after the played move and after the best move.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">board_best</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
+    <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">best_move</span><span class="p">)</span>
+    <span class="n">engine</span> <span class="o">=</span> <span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">engine_path</span><span class="p">))</span>
+    <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Threads&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;Hash&quot;</span><span class="p">:</span> <span class="mi">256</span><span class="p">})</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">best</span> <span class="o">=</span> <span class="n">Replies</span><span class="p">(</span>
+            <span class="n">best_probs</span><span class="p">,</span>
+            <span class="n">reply_es</span><span class="p">(</span><span class="n">board_best</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">,</span> <span class="n">best_probs</span><span class="p">,</span> <span class="n">cache</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">engine</span><span class="o">.</span><span class="n">quit</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">Trap</span><span class="p">(</span><span class="n">played</span><span class="p">,</span> <span class="n">best</span><span class="p">)</span></div>
 
 
 
@@ -796,7 +898,11 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.game_analyzer.html#caissAI.bin.game_analyzer.evaluate_candidates">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">evaluate_candidates</span><span class="p">(</span>
-    <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">toby</span><span class="p">:</span> <span class="n">TobyEngine</span><span class="p">,</span> <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">df</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+    <span class="n">engine_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">toby</span><span class="p">:</span> <span class="n">TobyEngine</span><span class="p">,</span>
+    <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Add the `trap` and `brilliance` columns, only evaluated for candidates.</span>
 
@@ -804,11 +910,17 @@
 <span class="sd">    mistake. It is a `!!` candidate if it is not forced and is the best move</span>
 <span class="sd">    or nearly so. Other moves keep None in both columns.</span>
 
+<span class="sd">    Toby is not shared between threads, so the played moves are evaluated first</span>
+<span class="sd">    (Stockfish, in parallel); Toby then gives, one position at a time, the</span>
+<span class="sd">    distribution after the best move of the candidates that passed the `!?`</span>
+<span class="sd">    thresholds; Stockfish finally completes them in parallel.</span>
+
 <span class="sd">    Args:</span>
 <span class="sd">        df (pd.DataFrame): The output of `_build_analysis_columns`.</span>
 <span class="sd">        engine_path (Path): Path to the engine.</span>
 <span class="sd">        toby (TobyEngine): Toby, for the position after the best move.</span>
 <span class="sd">        workers (int): Number of CPU workers to use in parallel.</span>
+<span class="sd">        cache (EngineCache, optional): Disk cache of the Stockfish evaluations.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        pd.DataFrame: The dataframe with the two columns added.</span>
@@ -829,20 +941,6 @@
         <span class="n">brilliant</span> <span class="o">=</span> <span class="n">delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">BRILLIANT_BEST_TOLERANCE</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">trap_candidate</span> <span class="ow">or</span> <span class="n">brilliant</span><span class="p">):</span>
             <span class="k">continue</span>
-        <span class="n">best_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">if</span> <span class="n">trap_candidate</span><span class="p">:</span>
-            <span class="n">board_best</span> <span class="o">=</span> <span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
-            <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">best_move</span><span class="p">)</span>
-            <span class="n">best_probs</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="p">{}</span>
-                <span class="k">if</span> <span class="n">board_best</span><span class="o">.</span><span class="n">is_game_over</span><span class="p">()</span>
-                <span class="k">else</span> <span class="n">toby</span><span class="o">.</span><span class="n">move_probs</span><span class="p">(</span>
-                    <span class="n">board_best</span><span class="p">,</span>
-                    <span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">]),</span>
-                    <span class="nb">int</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">]),</span>
-                    <span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">game</span><span class="p">()</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;TimeControl&quot;</span><span class="p">),</span>
-                <span class="p">)</span>
-            <span class="p">)</span>
         <span class="n">candidates</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">_Candidate</span><span class="p">(</span>
             <span class="n">node</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">],</span>
             <span class="n">move</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move&quot;</span><span class="p">],</span>
@@ -851,10 +949,9 @@
             <span class="n">player_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;player_elo&quot;</span><span class="p">],</span>
             <span class="n">opponent_elo</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;opponent_elo&quot;</span><span class="p">],</span>
             <span class="n">played_probs</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;next_move_probs&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="n">trap_candidate</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-            <span class="n">best_probs</span><span class="o">=</span><span class="n">best_probs</span><span class="p">,</span>
             <span class="n">brilliant</span><span class="o">=</span><span class="n">brilliant</span><span class="p">,</span>
         <span class="p">)</span>
-    <span class="n">process_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">process_candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">)</span>
+    <span class="n">process_func</span> <span class="o">=</span> <span class="n">partial</span><span class="p">(</span><span class="n">process_candidate</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">cache</span><span class="p">)</span>
     <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
         <span class="n">facts</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
             <span class="nb">zip</span><span class="p">(</span>
@@ -863,8 +960,44 @@
                 <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
+    <span class="n">survivors</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Replies</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="p">(</span><span class="n">played</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">played</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">candidates</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">board_best</span> <span class="o">=</span> <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span>
+        <span class="n">board_best</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">candidate</span><span class="o">.</span><span class="n">best_move</span><span class="p">)</span>
+        <span class="n">survivors</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">played</span><span class="p">,</span>
+            <span class="p">{}</span>
+            <span class="k">if</span> <span class="n">board_best</span><span class="o">.</span><span class="n">is_game_over</span><span class="p">()</span>
+            <span class="k">else</span> <span class="n">toby</span><span class="o">.</span><span class="n">move_probs</span><span class="p">(</span>
+                <span class="n">board_best</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">opponent_elo</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">player_elo</span><span class="p">,</span>
+                <span class="n">candidate</span><span class="o">.</span><span class="n">node</span><span class="o">.</span><span class="n">game</span><span class="p">()</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;TimeControl&quot;</span><span class="p">),</span>
+            <span class="p">),</span>
+        <span class="p">)</span>
+    <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
+        <span class="n">traps</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
+            <span class="nb">zip</span><span class="p">(</span>
+                <span class="n">survivors</span><span class="p">,</span>
+                <span class="n">executor</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+                    <span class="k">lambda</span> <span class="n">item</span><span class="p">:</span> <span class="n">complete_trap</span><span class="p">(</span>
+                        <span class="n">candidates</span><span class="p">[</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]],</span>
+                        <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span>
+                        <span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span>
+                        <span class="n">engine_path</span><span class="p">,</span>
+                        <span class="n">cache</span><span class="p">,</span>
+                    <span class="p">),</span>
+                    <span class="n">survivors</span><span class="o">.</span><span class="n">items</span><span class="p">(),</span>
+                <span class="p">),</span>
+                <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="p">)</span>
     <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">traps</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">facts</span><span class="p">},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
     <span class="n">df</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Series</span><span class="p">({</span><span class="n">i</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">facts</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">object</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">df</span></div>
 
@@ -912,6 +1045,7 @@
     <span class="n">batch_out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">llm_comments</span><span class="o">.</span><span class="n">PendingGame</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">questions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">source_pgn</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">engine_cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Game</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Iterate through a game from the last theoretical move to the end.</span>
 <span class="sd">    For each move, detect if it is a critical one.</span>
@@ -949,6 +1083,8 @@
 <span class="sd">            even with ``deep_comments`` at 0.</span>
 <span class="sd">        source_pgn (str, optional): The player&#39;s PGN with its comments and</span>
 <span class="sd">            variations, hashed for the cache key. Defaults to ``str(game)``.</span>
+<span class="sd">        engine_cache (EngineCache, optional): Disk cache of the Stockfish</span>
+<span class="sd">            evaluations (Toby&#39;s cache is held by ``toby``). None ignores it.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Game: The annotated game.</span>
@@ -963,17 +1099,26 @@
     <span class="p">)</span>
     <span class="n">cache_path</span> <span class="o">=</span> <span class="n">cache_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">.json&quot;</span> <span class="k">if</span> <span class="n">deep</span> <span class="ow">and</span> <span class="n">cache_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
     <span class="n">cached</span> <span class="o">=</span> <span class="n">llm_comments</span><span class="o">.</span><span class="n">load_cache</span><span class="p">(</span><span class="n">cache_path</span><span class="p">)</span>
-    <span class="n">opening_node</span> <span class="o">=</span> <span class="n">_reach_questions</span><span class="p">(</span>
-        <span class="n">classify_opening</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">),</span> <span class="n">questions</span>
+    <span class="n">timer</span> <span class="o">=</span> <span class="n">GameTimer</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;White&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;?&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2"> - </span><span class="si">{</span><span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">&#39;Black&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;?&#39;</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
     <span class="p">)</span>
-    <span class="n">df_game</span> <span class="o">=</span> <span class="n">extract_game_data</span><span class="p">(</span><span class="n">opening_node</span><span class="p">)</span>
-    <span class="n">df_game</span> <span class="o">=</span> <span class="n">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">toby</span><span class="p">)</span>
-    <span class="n">df_game</span> <span class="o">=</span> <span class="n">evaluate_game</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="n">n_workers</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;ouverture&quot;</span><span class="p">):</span>
+        <span class="n">opening_node</span> <span class="o">=</span> <span class="n">_reach_questions</span><span class="p">(</span>
+            <span class="n">classify_opening</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">),</span> <span class="n">questions</span>
+        <span class="p">)</span>
+        <span class="n">df_game</span> <span class="o">=</span> <span class="n">extract_game_data</span><span class="p">(</span><span class="n">opening_node</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;get_move_probs&quot;</span><span class="p">):</span>
+        <span class="n">df_game</span> <span class="o">=</span> <span class="n">get_move_probs</span><span class="p">(</span><span class="n">df_game</span><span class="p">,</span> <span class="n">toby</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;evaluate_game&quot;</span><span class="p">):</span>
+        <span class="n">df_game</span> <span class="o">=</span> <span class="n">evaluate_game</span><span class="p">(</span>
+            <span class="n">df_game</span><span class="p">,</span> <span class="n">engine_path</span><span class="o">=</span><span class="n">engine_path</span><span class="p">,</span> <span class="n">workers</span><span class="o">=</span><span class="n">n_workers</span><span class="p">,</span> <span class="n">cache</span><span class="o">=</span><span class="n">engine_cache</span>
+        <span class="p">)</span>
     <span class="c1"># Build context columns and drop the first two rows that lack prior context</span>
     <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">_build_analysis_columns</span><span class="p">(</span><span class="n">df_game</span><span class="p">)</span>
-    <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">evaluate_candidates</span><span class="p">(</span>
-        <span class="n">df_game_to_comment</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">,</span> <span class="n">toby</span><span class="p">,</span> <span class="n">n_workers</span>
-    <span class="p">)</span>
+    <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;evaluate_candidates&quot;</span><span class="p">):</span>
+        <span class="n">df_game_to_comment</span> <span class="o">=</span> <span class="n">evaluate_candidates</span><span class="p">(</span>
+            <span class="n">df_game_to_comment</span><span class="p">,</span> <span class="n">engine_path</span><span class="p">,</span> <span class="n">toby</span><span class="p">,</span> <span class="n">n_workers</span><span class="p">,</span> <span class="n">engine_cache</span>
+        <span class="p">)</span>
     <span class="c1"># Use named kwargs to make the column→parameter mapping explicit (#9)</span>
     <span class="n">df_game_to_comment</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_game_to_comment</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
         <span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="n">get_nags</span><span class="p">(</span>
@@ -986,19 +1131,21 @@
             <span class="n">brilliance</span><span class="o">=</span><span class="p">(</span>
                 <span class="n">row</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">],</span> <span class="n">Brilliance</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
             <span class="p">),</span>
+            <span class="n">played_move_proba</span><span class="o">=</span><span class="n">row</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">],</span>
         <span class="p">),</span>
         <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">moments_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">deep</span> <span class="ow">and</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
-        <span class="n">dossiers</span> <span class="o">=</span> <span class="n">build_moments</span><span class="p">(</span>
-            <span class="n">df_game_to_comment</span><span class="p">,</span>
-            <span class="n">engine_path</span><span class="p">,</span>
-            <span class="n">color</span><span class="o">=</span><span class="n">player_color</span><span class="p">,</span>
-            <span class="n">k</span><span class="o">=</span><span class="n">deep_comments</span> <span class="k">if</span> <span class="n">deep</span> <span class="k">else</span> <span class="n">MOMENTS_K</span><span class="p">,</span>
-            <span class="n">annotated</span><span class="o">=</span><span class="n">annotated</span><span class="p">,</span>
-            <span class="n">questions</span><span class="o">=</span><span class="n">questions</span><span class="p">,</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;build_moments&quot;</span><span class="p">):</span>
+            <span class="n">dossiers</span> <span class="o">=</span> <span class="n">build_moments</span><span class="p">(</span>
+                <span class="n">df_game_to_comment</span><span class="p">,</span>
+                <span class="n">engine_path</span><span class="p">,</span>
+                <span class="n">color</span><span class="o">=</span><span class="n">player_color</span><span class="p">,</span>
+                <span class="n">k</span><span class="o">=</span><span class="n">deep_comments</span> <span class="k">if</span> <span class="n">deep</span> <span class="k">else</span> <span class="n">MOMENTS_K</span><span class="p">,</span>
+                <span class="n">annotated</span><span class="o">=</span><span class="n">annotated</span><span class="p">,</span>
+                <span class="n">questions</span><span class="o">=</span><span class="n">questions</span><span class="p">,</span>
+            <span class="p">)</span>
     <span class="k">if</span> <span class="n">moments_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">moments_out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">dossiers</span><span class="p">)</span>
     <span class="n">df_game_to_comment</span><span class="p">[</span><span class="s2">&quot;comment&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_game_to_comment</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span>
@@ -1011,15 +1158,18 @@
     <span class="p">)</span>
     <span class="n">commented_game</span> <span class="o">=</span> <span class="n">df_to_pgn</span><span class="p">(</span><span class="n">df_game_to_comment</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">deep</span><span class="p">:</span>
-        <span class="n">commented_game</span> <span class="o">=</span> <span class="n">_deep_comment</span><span class="p">(</span>
-            <span class="n">commented_game</span><span class="p">,</span>
-            <span class="n">dossiers</span><span class="p">,</span>
-            <span class="n">cached</span><span class="p">,</span>
-            <span class="p">(</span><span class="n">openai_client</span><span class="p">,</span> <span class="n">openai_model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">),</span>
-            <span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">batch_out</span><span class="p">),</span>
-        <span class="p">)</span>
+        <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;appel LLM&quot;</span><span class="p">):</span>
+            <span class="n">commented_game</span> <span class="o">=</span> <span class="n">_deep_comment</span><span class="p">(</span>
+                <span class="n">commented_game</span><span class="p">,</span>
+                <span class="n">dossiers</span><span class="p">,</span>
+                <span class="n">cached</span><span class="p">,</span>
+                <span class="p">(</span><span class="n">openai_client</span><span class="p">,</span> <span class="n">openai_model</span><span class="p">,</span> <span class="n">config_path</span><span class="p">),</span>
+                <span class="p">(</span><span class="n">cache_path</span><span class="p">,</span> <span class="n">batch_out</span><span class="p">),</span>
+            <span class="p">)</span>
     <span class="k">elif</span> <span class="n">comment</span><span class="p">:</span>
-        <span class="n">commented_game</span> <span class="o">=</span> <span class="n">summarise_game</span><span class="p">(</span><span class="n">commented_game</span><span class="p">,</span> <span class="n">openai_client</span><span class="p">,</span> <span class="n">openai_model</span><span class="p">)</span>
+        <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;appel LLM&quot;</span><span class="p">):</span>
+            <span class="n">commented_game</span> <span class="o">=</span> <span class="n">summarise_game</span><span class="p">(</span><span class="n">commented_game</span><span class="p">,</span> <span class="n">openai_client</span><span class="p">,</span> <span class="n">openai_model</span><span class="p">)</span>
+    <span class="n">timer</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">commented_game</span></div>
 
 

@@ -188,7 +188,7 @@ ou échecs existent.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.nags.brilliance_facts">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">brilliance_facts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board_before</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quick_best_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#brilliance_facts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.brilliance_facts" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">brilliance_facts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board_before</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">quick_best_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#brilliance_facts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.brilliance_facts" title="Link to this definition"></a></dt>
 <dd><p>Mesure l’unicité et la difficulté d’un coup (MultiPV 2 avant le coup).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -198,6 +198,7 @@ ou échecs existent.</p>
 <li><p><strong>quick_best_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Move</span></code></span>) – Meilleur coup de l’analyse rapide de la position.</p></li>
 <li><p><strong>engine</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleEngine</span></code></span>) – Moteur UCI.</p></li>
 <li><p><strong>elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – ELO du joueur.</p></li>
+<li><p><strong>cache</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="caissAI.bin.engine_cache.html#caissAI.bin.engine_cache.EngineCache" title="caissAI.bin.engine_cache.EngineCache"><code class="xref py py-class docutils literal notranslate"><span class="pre">EngineCache</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Cache disque des analyses, ou None.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -242,14 +243,15 @@ prise adverse à examiner : le résultat est False.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.nags.is_brilliant">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">is_brilliant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_before_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_after_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">brilliance</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#is_brilliant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.is_brilliant" title="Link to this definition"></a></dt>
-<dd><p>Critère <cite>!!</cite> : le coup brillant, sans aucune probabilité Toby.</p>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">is_brilliant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_before_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_after_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">brilliance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_proba</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#is_brilliant"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.is_brilliant" title="Link to this definition"></a></dt>
+<dd><p>Critère <cite>!!</cite> : le coup brillant, que Toby juge improbable.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>es_before_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – ES du meilleur coup avant le coup, pour le joueur.</p></li>
 <li><p><strong>es_after_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – ES après le coup joué, pour le joueur.</p></li>
 <li><p><strong>brilliance</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.nags.Brilliance" title="caissAI.bin.nags.Brilliance"><code class="xref py py-class docutils literal notranslate"><span class="pre">Brilliance</span></code></a></span>) – Faits Stockfish du coup.</p></li>
+<li><p><strong>played_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – Probabilité Toby du coup joué (0 s’il est absent).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -338,18 +340,25 @@ elle exige alors au moins <cite>SPECULATIVE_RATIO_MIN</cite> fois la probabilit�
 
 <dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.nags.reply_es">
-<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">reply_es</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elo</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#reply_es"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.reply_es" title="Link to this definition"></a></dt>
-<dd><p>Évalue toutes les réponses légales d’une position.</p>
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">reply_es</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">engine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">probs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#reply_es"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.reply_es" title="Link to this definition"></a></dt>
+<dd><p>Évalue les réponses de Toby et la meilleure réponse de Stockfish.</p>
+<p>Une réponse absente de <cite>probs</cite> a une probabilité nulle et ne compte pas dans
+<cite>P_err</cite> : seule la référence « meilleure réponse » doit rester exacte. Elle
+vient d’une analyse <cite>multipv=1</cite> de la position ; les réponses de Toby sont
+ensuite analysées avec <cite>searchmoves</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>board</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Board</span></code></span>) – Position où l’adversaire est au trait.</p></li>
 <li><p><strong>engine</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">SimpleEngine</span></code></span>) – Moteur UCI.</p></li>
 <li><p><strong>elo</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – ELO de l’adversaire.</p></li>
+<li><p><strong>probs</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code>]</span>) – Distribution Toby <cite>{coup UCI: probabilité}</cite> de l’adversaire.</p></li>
+<li><p><strong>cache</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="caissAI.bin.engine_cache.html#caissAI.bin.engine_cache.EngineCache" title="caissAI.bin.engine_cache.EngineCache"><code class="xref py py-class docutils literal notranslate"><span class="pre">EngineCache</span></code></a> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span>) – Cache disque des analyses, ou None.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><cite>{coup UCI: ES de l’adversaire après ce coup}</cite>.</p>
+<dd class="field-even"><p><cite>{coup UCI: ES de l’adversaire après ce coup}</cite> pour la
+meilleure réponse et les réponses légales de <cite>probs</cite>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code>]</span></p>

@@ -76,13 +76,14 @@
 <span class="sd">appelées que pour les coups candidats.</span>
 <span class="sd">&quot;&quot;&quot;</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">dataclass</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">chess</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">chess.engine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">Board</span><span class="p">,</span> <span class="n">Move</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.engine_cache</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineCache</span><span class="p">,</span> <span class="n">analyse</span><span class="p">,</span> <span class="n">engine_identity</span><span class="p">,</span> <span class="n">memoized</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_es</span>
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
@@ -92,9 +93,9 @@
 <span class="c1"># `!?` : le coup n&#39;est pas une erreur (perte d&#39;ES maximale vs le meilleur coup).</span>
 <span class="n">SPECULATIVE_LOSS_MAX</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span>
 <span class="c1"># `!?` : `P_err(après le coup) − P_err(après le meilleur coup)` minimal.</span>
-<span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span>
+<span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span>
 <span class="c1"># `!?` : seuil absolu sur `P_err(après le coup)`.</span>
-<span class="n">SPECULATIVE_P_ERR_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.40</span>
+<span class="n">SPECULATIVE_P_ERR_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span>
 <span class="c1"># `!?` : la réponse la plus probable, si elle perd, vaut ce multiple de la 2e.</span>
 <span class="n">SPECULATIVE_RATIO_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">2.0</span>
 <span class="c1"># Une réponse est perdante si elle perd au moins cet ES vs la meilleure réponse…</span>
@@ -109,6 +110,9 @@
 <span class="n">BRILLIANT_RESULT_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
 <span class="c1"># … ou gain minimal sur le 2e meilleur coup (position sauvée).</span>
 <span class="n">BRILLIANT_RESCUE_GAIN_MIN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.20</span>
+<span class="c1"># `!!` : probabilité Toby maximale du coup joué (un coup que Toby juge probable</span>
+<span class="c1"># est à la portée d&#39;un joueur de ce niveau). Mesure : SPEC-004 (CAI-010).</span>
+<span class="n">BRILLIANT_HUMAN_PROBA_MAX</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.10</span>
 <span class="c1"># Profondeur des analyses Stockfish des coups candidats.</span>
 <span class="n">CANDIDATE_DEPTH</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">16</span>
 
@@ -263,14 +267,18 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.is_brilliant">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">is_brilliant</span><span class="p">(</span>
-    <span class="n">es_before_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span>
+    <span class="n">es_before_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">es_after_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span><span class="p">,</span>
+    <span class="n">played_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!!` : le coup brillant, sans aucune probabilité Toby.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critère `!!` : le coup brillant, que Toby juge improbable.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        es_before_move: ES du meilleur coup avant le coup, pour le joueur.</span>
 <span class="sd">        es_after_move: ES après le coup joué, pour le joueur.</span>
 <span class="sd">        brilliance: Faits Stockfish du coup.</span>
+<span class="sd">        played_move_proba: Probabilité Toby du coup joué (0 s&#39;il est absent).</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        bool: True si le coup mérite `!!`.</span>
@@ -284,7 +292,8 @@
         <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESCUE_GAIN_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
     <span class="p">)</span>
     <span class="n">difficult</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_sacrifice</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_quiet</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">found_late</span>
-    <span class="k">return</span> <span class="n">near_best</span> <span class="ow">and</span> <span class="n">unique</span> <span class="ow">and</span> <span class="n">result</span> <span class="ow">and</span> <span class="n">difficult</span></div>
+    <span class="n">improbable</span> <span class="o">=</span> <span class="n">played_move_proba</span> <span class="o">&lt;=</span> <span class="n">BRILLIANT_HUMAN_PROBA_MAX</span> <span class="o">+</span> <span class="n">_EPSILON</span>
+    <span class="k">return</span> <span class="n">near_best</span> <span class="ow">and</span> <span class="n">unique</span> <span class="ow">and</span> <span class="n">result</span> <span class="ow">and</span> <span class="n">difficult</span> <span class="ow">and</span> <span class="n">improbable</span></div>
 
 
 
@@ -378,30 +387,69 @@
 <a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.reply_es">[docs]</a>
 <span class="nd">@beartype</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">reply_es</span><span class="p">(</span>
-    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span>
+    <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
+    <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Évalue toutes les réponses légales d&#39;une position.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Évalue les réponses de Toby et la meilleure réponse de Stockfish.</span>
+
+<span class="sd">    Une réponse absente de `probs` a une probabilité nulle et ne compte pas dans</span>
+<span class="sd">    `P_err` : seule la référence « meilleure réponse » doit rester exacte. Elle</span>
+<span class="sd">    vient d&#39;une analyse `multipv=1` de la position ; les réponses de Toby sont</span>
+<span class="sd">    ensuite analysées avec `searchmoves`.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        board: Position où l&#39;adversaire est au trait.</span>
 <span class="sd">        engine: Moteur UCI.</span>
 <span class="sd">        elo: ELO de l&#39;adversaire.</span>
+<span class="sd">        probs: Distribution Toby `{coup UCI: probabilité}` de l&#39;adversaire.</span>
+<span class="sd">        cache: Cache disque des analyses, ou None.</span>
 
 <span class="sd">    Returns:</span>
-<span class="sd">        dict[str, float]: `{coup UCI: ES de l&#39;adversaire après ce coup}`.</span>
+<span class="sd">        dict[str, float]: `{coup UCI: ES de l&#39;adversaire après ce coup}` pour la</span>
+<span class="sd">        meilleure réponse et les réponses légales de `probs`.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">count</span> <span class="o">=</span> <span class="n">board</span><span class="o">.</span><span class="n">legal_moves</span><span class="o">.</span><span class="n">count</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">count</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">asked</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">uci</span> <span class="k">for</span> <span class="n">uci</span> <span class="ow">in</span> <span class="n">probs</span> <span class="k">if</span> <span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="n">uci</span><span class="p">)</span> <span class="ow">in</span> <span class="n">board</span><span class="o">.</span><span class="n">legal_moves</span><span class="p">)</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">board</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+        <span class="s2">&quot;elo&quot;</span><span class="p">:</span> <span class="n">elo</span><span class="p">,</span>
+        <span class="s2">&quot;profondeur&quot;</span><span class="p">:</span> <span class="n">CANDIDATE_DEPTH</span><span class="p">,</span>
+        <span class="s2">&quot;coups&quot;</span><span class="p">:</span> <span class="n">asked</span><span class="p">,</span>
+        <span class="s2">&quot;moteur&quot;</span><span class="p">:</span> <span class="n">engine_identity</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span> <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">memoized</span><span class="p">(</span>
+        <span class="n">cache</span><span class="p">,</span> <span class="s2">&quot;reply_es&quot;</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_reply_es</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">elo</span><span class="p">,</span> <span class="n">asked</span><span class="p">)</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_reply_es</span><span class="p">(</span>
+    <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span> <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">asked</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Analyse la meilleure réponse, puis les réponses `asked` (UCI).&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">board</span><span class="o">.</span><span class="n">legal_moves</span><span class="o">.</span><span class="n">count</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{}</span>
-    <span class="n">infos</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span>
-        <span class="n">board</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="n">count</span>
-    <span class="p">)</span>
+    <span class="n">limit</span> <span class="o">=</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">)</span>
+    <span class="n">infos</span> <span class="o">=</span> <span class="n">analyse</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">board</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">multipv</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">asked</span><span class="p">:</span>
+        <span class="n">infos</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="o">*</span><span class="n">infos</span><span class="p">,</span>
+            <span class="o">*</span><span class="n">analyse</span><span class="p">(</span>
+                <span class="n">engine</span><span class="p">,</span>
+                <span class="n">board</span><span class="p">,</span>
+                <span class="n">limit</span><span class="p">,</span>
+                <span class="n">multipv</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">asked</span><span class="p">),</span>
+                <span class="n">root_moves</span><span class="o">=</span><span class="p">[</span><span class="n">Move</span><span class="o">.</span><span class="n">from_uci</span><span class="p">(</span><span class="n">uci</span><span class="p">)</span> <span class="k">for</span> <span class="n">uci</span> <span class="ow">in</span> <span class="n">asked</span><span class="p">],</span>
+            <span class="p">),</span>
+        <span class="p">]</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">uci</span><span class="p">():</span> <span class="n">_mover_es</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span><span class="p">,</span> <span class="n">elo</span><span class="p">)</span>
         <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">infos</span>
         <span class="k">if</span> <span class="s2">&quot;pv&quot;</span> <span class="ow">in</span> <span class="n">info</span>
-    <span class="p">}</span></div>
-
+    <span class="p">}</span>
 
 
 <div class="viewcode-block" id="brilliance_facts">
@@ -413,6 +461,7 @@
     <span class="n">quick_best_move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
     <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
     <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Mesure l&#39;unicité et la difficulté d&#39;un coup (MultiPV 2 avant le coup).</span>
 
@@ -422,13 +471,46 @@
 <span class="sd">        quick_best_move: Meilleur coup de l&#39;analyse rapide de la position.</span>
 <span class="sd">        engine: Moteur UCI.</span>
 <span class="sd">        elo: ELO du joueur.</span>
+<span class="sd">        cache: Cache disque des analyses, ou None.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Brilliance | None: Les faits, ou None si le joueur n&#39;a aucune</span>
 <span class="sd">        alternative (coup unique légal).</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">infos</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">analyse</span><span class="p">(</span>
-        <span class="n">board_before</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="mi">2</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">board_before</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+        <span class="s2">&quot;coup&quot;</span><span class="p">:</span> <span class="n">move</span><span class="o">.</span><span class="n">uci</span><span class="p">(),</span>
+        <span class="s2">&quot;analyse_rapide&quot;</span><span class="p">:</span> <span class="n">quick_best_move</span><span class="o">.</span><span class="n">uci</span><span class="p">(),</span>
+        <span class="s2">&quot;elo&quot;</span><span class="p">:</span> <span class="n">elo</span><span class="p">,</span>
+        <span class="s2">&quot;profondeur&quot;</span><span class="p">:</span> <span class="n">CANDIDATE_DEPTH</span><span class="p">,</span>
+        <span class="s2">&quot;multipv&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span>
+        <span class="s2">&quot;moteur&quot;</span><span class="p">:</span> <span class="n">engine_identity</span><span class="p">(</span><span class="n">engine</span><span class="p">)</span> <span class="k">if</span> <span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">facts</span><span class="p">:</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">memoized</span><span class="p">(</span>
+        <span class="n">cache</span><span class="p">,</span>
+        <span class="s2">&quot;brilliance_facts&quot;</span><span class="p">,</span>
+        <span class="n">key</span><span class="p">,</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">_brilliance_facts</span><span class="p">(</span><span class="n">board_before</span><span class="p">,</span> <span class="n">move</span><span class="p">,</span> <span class="n">quick_best_move</span><span class="p">,</span> <span class="n">engine</span><span class="p">,</span> <span class="n">elo</span><span class="p">),</span>
+        <span class="p">(</span>
+            <span class="k">lambda</span> <span class="n">facts</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">facts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">asdict</span><span class="p">(</span><span class="n">facts</span><span class="p">),</span>
+            <span class="k">lambda</span> <span class="n">stored</span><span class="p">:</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">stored</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">Brilliance</span><span class="p">(</span><span class="o">**</span><span class="n">stored</span><span class="p">),</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">facts</span></div>
+
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_brilliance_facts</span><span class="p">(</span>
+    <span class="n">board_before</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span>
+    <span class="n">move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
+    <span class="n">quick_best_move</span><span class="p">:</span> <span class="n">Move</span><span class="p">,</span>
+    <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
+    <span class="n">elo</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Brilliance</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Analyse MultiPV 2 de la position avant le coup (voir `brilliance_facts`).&quot;&quot;&quot;</span>
+    <span class="n">infos</span> <span class="o">=</span> <span class="n">analyse</span><span class="p">(</span>
+        <span class="n">engine</span><span class="p">,</span> <span class="n">board_before</span><span class="p">,</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">Limit</span><span class="p">(</span><span class="n">depth</span><span class="o">=</span><span class="n">CANDIDATE_DEPTH</span><span class="p">),</span> <span class="n">multipv</span><span class="o">=</span><span class="mi">2</span>
     <span class="p">)</span>
     <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
         <span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">&quot;pv&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">_mover_es</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">board_before</span><span class="o">.</span><span class="n">turn</span><span class="p">,</span> <span class="n">elo</span><span class="p">))</span>
@@ -453,8 +535,7 @@
         <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_evasion</span><span class="p">,</span>
         <span class="n">found_late</span><span class="o">=</span><span class="n">move</span> <span class="o">!=</span> <span class="n">quick_best_move</span><span class="p">,</span>
         <span class="n">is_evasion</span><span class="o">=</span><span class="n">is_evasion</span><span class="p">,</span>
-    <span class="p">)</span></div>
-
+    <span class="p">)</span>
 </pre></div>
 
            </div>

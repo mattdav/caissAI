@@ -301,6 +301,23 @@ un moment manque n’est jamais mis en cache : il serait resservi tel quel.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.llm_comments.log_usage">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">log_usage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">response</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">game_label</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#log_usage"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.log_usage" title="Link to this definition"></a></dt>
+<dd><p>Journalise les tokens d’une réponse de l’API Responses (<cite>usage</cite>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>response</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code></span>) – Réponse du client, ou corps d’une réponse du mode Batch.</p></li>
+<li><p><strong>game_label</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Libellé de la partie (ou de la requête) pour le journal.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.llm_comments.missing_moments">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.llm_comments.</span></span><span class="sig-name descname"><span class="pre">missing_moments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dossiers</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/llm_comments.html#missing_moments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.llm_comments.missing_moments" title="Link to this definition"></a></dt>
 <dd><p>Moments des dossiers sans commentaire accepté, avec le défaut relevé.</p>

@@ -87,6 +87,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">chess</span><span class="w"> </span><span class="kn">import</span> <span class="n">WHITE</span><span class="p">,</span> <span class="n">Board</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.engine_cache</span><span class="w"> </span><span class="kn">import</span> <span class="n">EngineCache</span><span class="p">,</span> <span class="n">count</span><span class="p">,</span> <span class="n">engine_identity</span><span class="p">,</span> <span class="n">memoized</span>
+
 <span class="n">DEFAULT_RATING_SOURCE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;FIDE&quot;</span>
 <span class="n">DEFAULT_TIME_CONTROL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;Classical&quot;</span>
 
@@ -221,6 +223,7 @@
 
 <span class="sd">    Attributes:</span>
 <span class="sd">        time_control: Cadence par défaut, quand le PGN n&#39;en donne pas.</span>
+<span class="sd">        cache: Cache disque des distributions, ou None pour l&#39;ignorer.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
 <div class="viewcode-block" id="TobyEngine.__init__">
@@ -231,6 +234,7 @@
         <span class="n">engine</span><span class="p">:</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="p">,</span>
         <span class="n">rating_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_RATING_SOURCE</span><span class="p">,</span>
         <span class="n">time_control</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TIME_CONTROL</span><span class="p">,</span>
+        <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Fixe l&#39;affichage de Toby et la source de classement.</span>
 
@@ -238,9 +242,12 @@
 <span class="sd">            engine: Moteur UCI déjà ouvert.</span>
 <span class="sd">            rating_source: ``Rating Source`` (``FIDE``, ``Lichess Blitz``…).</span>
 <span class="sd">            time_control: ``Time Control`` par défaut.</span>
+<span class="sd">            cache: Cache disque des distributions, ou None.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span> <span class="o">=</span> <span class="n">engine</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_rating_source</span> <span class="o">=</span> <span class="n">rating_source</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">time_control</span> <span class="o">=</span> <span class="n">time_control</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="o">=</span> <span class="n">cache</span>
         <span class="n">engine</span><span class="o">.</span><span class="n">configure</span><span class="p">({</span><span class="s2">&quot;Display&quot;</span><span class="p">:</span> <span class="s2">&quot;Nibbler&quot;</span><span class="p">,</span> <span class="s2">&quot;Rating Source&quot;</span><span class="p">:</span> <span class="n">rating_source</span><span class="p">})</span></div>
 
 
@@ -253,6 +260,7 @@
         <span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
         <span class="n">rating_source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_RATING_SOURCE</span><span class="p">,</span>
         <span class="n">time_control</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DEFAULT_TIME_CONTROL</span><span class="p">,</span>
+        <span class="n">cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;TobyEngine&quot;</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Lance Toby.</span>
 
@@ -260,6 +268,7 @@
 <span class="sd">            command: Chemin de l&#39;exécutable ou commande de lancement.</span>
 <span class="sd">            rating_source: ``Rating Source``.</span>
 <span class="sd">            time_control: ``Time Control`` par défaut.</span>
+<span class="sd">            cache: Cache disque des distributions, ou None.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            Le moteur prêt à répondre.</span>
@@ -267,7 +276,7 @@
         <span class="n">engine</span> <span class="o">=</span> <span class="n">chess</span><span class="o">.</span><span class="n">engine</span><span class="o">.</span><span class="n">SimpleEngine</span><span class="o">.</span><span class="n">popen_uci</span><span class="p">(</span>
             <span class="n">launch_command</span><span class="p">(</span><span class="n">command</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">ENGINE_TIMEOUT_SECONDS</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">rating_source</span><span class="p">,</span> <span class="n">time_control</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">engine</span><span class="p">,</span> <span class="n">rating_source</span><span class="p">,</span> <span class="n">time_control</span><span class="p">,</span> <span class="n">cache</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="TobyEngine.move_probs">
@@ -298,14 +307,33 @@
             <span class="k">if</span> <span class="n">board</span><span class="o">.</span><span class="n">turn</span> <span class="o">==</span> <span class="n">WHITE</span>
             <span class="k">else</span> <span class="p">(</span><span class="n">opponent_elo</span><span class="p">,</span> <span class="n">player_elo</span><span class="p">)</span>
         <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span>
-            <span class="p">{</span>
-                <span class="s2">&quot;White Rating&quot;</span><span class="p">:</span> <span class="n">white</span><span class="p">,</span>
-                <span class="s2">&quot;Black Rating&quot;</span><span class="p">:</span> <span class="n">black</span><span class="p">,</span>
-                <span class="s2">&quot;Time Control&quot;</span><span class="p">:</span> <span class="n">time_control_from_header</span><span class="p">(</span><span class="n">header_time_control</span><span class="p">)</span>
-                <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_control</span><span class="p">,</span>
-            <span class="p">}</span>
-        <span class="p">)</span>
+        <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;White Rating&quot;</span><span class="p">:</span> <span class="n">white</span><span class="p">,</span>
+            <span class="s2">&quot;Black Rating&quot;</span><span class="p">:</span> <span class="n">black</span><span class="p">,</span>
+            <span class="s2">&quot;Time Control&quot;</span><span class="p">:</span> <span class="n">time_control_from_header</span><span class="p">(</span><span class="n">header_time_control</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">time_control</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">board</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+            <span class="s2">&quot;blancs&quot;</span><span class="p">:</span> <span class="n">white</span><span class="p">,</span>
+            <span class="s2">&quot;noirs&quot;</span><span class="p">:</span> <span class="n">black</span><span class="p">,</span>
+            <span class="s2">&quot;source&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rating_source</span><span class="p">,</span>
+            <span class="s2">&quot;cadence&quot;</span><span class="p">:</span> <span class="n">options</span><span class="p">[</span><span class="s2">&quot;Time Control&quot;</span><span class="p">],</span>
+            <span class="s2">&quot;moteur&quot;</span><span class="p">:</span> <span class="n">engine_identity</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="n">memoized</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">cache</span><span class="p">,</span>
+            <span class="s2">&quot;toby&quot;</span><span class="p">,</span>
+            <span class="n">key</span><span class="p">,</span>
+            <span class="k">lambda</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_analyse</span><span class="p">(</span><span class="n">board</span><span class="p">,</span> <span class="n">options</span><span class="p">),</span>
+            <span class="p">(</span><span class="nb">dict</span><span class="p">,</span> <span class="nb">dict</span><span class="p">),</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_analyse</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">board</span><span class="p">:</span> <span class="n">Board</span><span class="p">,</span> <span class="n">options</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Interroge Toby sur la position.&quot;&quot;&quot;</span>
+        <span class="n">count</span><span class="p">(</span><span class="s2">&quot;toby&quot;</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_engine</span><span class="o">.</span><span class="n">configure</span><span class="p">(</span><span class="n">options</span><span class="p">)</span>
         <span class="n">lines</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="c1"># Une limite d&#39;un nœud suffit : Toby rend alors son bloc final, alors</span>
         <span class="c1"># qu&#39;une limite de temps le couperait au bloc provisoire.</span>
@@ -315,8 +343,7 @@
             <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">analysis</span><span class="p">:</span>
                 <span class="k">if</span> <span class="s2">&quot;string&quot;</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
                     <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">[</span><span class="s2">&quot;string&quot;</span><span class="p">])</span>
-        <span class="k">return</span> <span class="n">read_distribution</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
-
+        <span class="k">return</span> <span class="n">read_distribution</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
 
 <div class="viewcode-block" id="TobyEngine.close">
 <a class="viewcode-back" href="../../../api/caissAI.bin.toby.html#caissAI.bin.toby.TobyEngine.close">[docs]</a>

@@ -1,0 +1,7 @@
+caissAI.bin.durees module
+=========================
+
+.. automodule:: caissAI.bin.durees
+   :members:
+   :show-inheritance:
+   :undoc-members:
