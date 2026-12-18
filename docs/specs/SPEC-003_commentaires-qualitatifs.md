@@ -269,10 +269,11 @@ position adverse périlleuse parce qu'il est piégeux.
 - Conditions :
   1. Le coup n'est pas une erreur : perte d'ES ≤ 0,05 par rapport au meilleur coup.
   2. Le piège vient du coup : `P_err(après le coup) − P_err(après le meilleur coup)`
-     ≥ 0,25. Sans cette comparaison, un coup quelconque dans une position déjà
+     ≥ 0,10 (0,25 avant CAI-010). Sans cette comparaison, un coup quelconque dans une position déjà
      difficile serait noté `!?`. La différence neutralise aussi en partie le biais
      de Maia, qui prédit trop d'erreurs (voir Toby ci-dessous).
-  3. `P_err(après le coup)` ≥ 0,40 (seuil absolu).
+  3. `P_err(après le coup)` ≥ 0,10 (seuil absolu ; 0,40 avec Maia2, recalé sur Toby 2.0
+     par CAI-010, voir SPEC-004).
   4. Seuil relatif, décidé le 2026-11-19 et précisé le 2026-11-26 (CAI-004) : la
      condition ne joue que si la réponse adverse la plus probable est perdante ;
      sa probabilité doit alors valoir au moins 2 fois celle de la 2e réponse. Si la
@@ -312,7 +313,12 @@ Définition retenue : un coup très bon et particulièrement difficile à voir o
   une pièce est en prise si l'adversaire peut la prendre avec un échange statique
   qui lui est favorable ; si la pièce jouée l'était sur sa case de départ
   (`is_evasion`), le coup n'est plus « tranquille ». Sacrifice et coup trouvé tard
-  sont inchangés. Le critère humain sera réévalué après CAI-002 (Toby).
+  sont inchangés.
+- Critère humain (CAI-010, 2026-12-16) : la probabilité Toby du coup joué doit être
+  ≤ 0,10 (`BRILLIANT_HUMAN_PROBA_MAX`). Un coup que Toby juge probable est à la portée
+  d'un joueur de ce niveau. Les sept `!!` de la recette de CAI-010 sont tous le premier
+  choix de Toby (69 à 98 %) et perdent leur `!!`. Le commentaire cite la probabilité.
+  Mesure et justification : SPEC-004.
 - Le sacrifice se mesure par l'échange statique sur la case d'arrivée du coup
   (CAI-004, 2026-11-26) : bilan matériel négatif du joueur.
 - Cette règle remplace la condition actuelle `is_zeroing` (prise ou coup de pion),

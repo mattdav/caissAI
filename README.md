@@ -130,6 +130,7 @@ Par défaut, les parties annotées sont **écrites dans le fichier source** (mod
 | `--deep-comments K` | Nombre de moments clés commentés par le LLM en un seul appel par partie, résumé compris (défaut 4, `CAISSAI_DEEP_COMMENTS` ; 0 = comportement historique) |
 | `--batch` | Envoie les parties par l'API Batch d'OpenAI (tarif réduit, réponse sous 24 h) ; exige K > 0 et pas de `--no-comment` ; les parties sont écrites une fois le lot terminé |
 | `--moments-json FICHIER` | Écrit en JSON les dossiers de faits des moments clés (6 au plus par partie, K avec les commentaires qualitatifs, voir ci-dessous) ; le PGN produit est inchangé |
+| `--no-engine-cache` | Ne lit ni n'écrit le cache disque des moteurs (`<CAISSAI_DATA_DIR>/cache/engines/` : réponses de Toby et analyses de Stockfish, par position, réglages et version du moteur) |
 | `--workers N` | Workers CPU (défaut : moitié des CPUs) |
 
 ---
@@ -335,6 +336,7 @@ uv run ruff format src/       # Formatage
 
 #### Ajouts
 
+- **CLI `--no-engine-cache`**, cache disque des moteurs sous `<CAISSAI_DATA_DIR>/cache/engines/` (réponses de Toby, analyses de Stockfish) : une relance sur les mêmes parties ne rappelle aucun moteur ; durées par étape et tokens LLM journalisés en INFO ; Toby n'est plus appelé après le meilleur coup que si le coup joué passe les seuils de `P_err` (CAI-011). **Changement d'annotation** : `reply_es` n'évalue plus que les réponses de Toby et la meilleure réponse de Stockfish, ce qui peut déplacer à la marge un `P_err` ou un `!?`.
 - **CLI `--deep-comments K` / `--batch`**, variable `CAISSAI_DEEP_COMMENTS` : un appel LLM par partie rédige les commentaires des K moments clés et le résumé (remplace `summarise_game` par défaut), sortie JSON vérifiée localement, cache par partie, API Batch en option. Seconde moitié de SPEC-003 (CAI-006). **Changement de comportement d'annotation** : avec K = 4 par défaut, le commentaire de certains coups est remplacé (toujours sur le coup joué, en formulation neutre « les Blancs »/« les Noirs ») et, pour ces coups, la variante chiffrée est remplacée par la ligne citée par le commentaire (une seule variante) ; `--deep-comments 0` rétablit l'ancien résultat.
 
 - **CLI `--moments-json`** : sélection des moments clés d'une partie (erreur, choix de reprise, coup naturel, tournant) et dossier de faits par moment, écrits en JSON ; le PGN produit est inchangé. Première moitié de SPEC-003 (CAI-005), sans appel LLM.

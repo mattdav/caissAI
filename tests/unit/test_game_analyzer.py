@@ -344,11 +344,27 @@ class TestGetComment:
                 "nag": [chess.pgn.NAG_BRILLIANT_MOVE],
                 "brilliant_gap": 0.27,
                 "brilliant_reasons": ["sacrifice", "tardif"],
+                "brilliant_proba": 0.04,
             },
         )
         assert "27.00%" in result
         assert "sacrifice" in result
         assert "pas tout de suite" in result
+
+    def test_commentaire_brillant_cite_toby(self) -> None:
+        node = self._make_node()
+        result = get_comment(
+            node=node,
+            played_move_score=self._score(300),
+            nag_dict={
+                "nag": [chess.pgn.NAG_BRILLIANT_MOVE],
+                "brilliant_gap": 0.27,
+                "brilliant_reasons": ["sacrifice"],
+                "brilliant_proba": 0.04,
+            },
+        )
+        assert "4%" in result
+        assert "Toby" in result
 
     def test_speculative_comment_gives_p_err_and_reply(self) -> None:
         node = self._make_node()

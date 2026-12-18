@@ -18,6 +18,7 @@ from chess import Board, Move
 from chess.engine import PovScore, SimpleEngine
 from chess.pgn import Game
 
+from .engine_cache import analyse
 from .position_facts import (
     lost_support,
     pawn_structure,
@@ -526,8 +527,8 @@ def _line_dossier(
     infos = (
         []
         if end.is_game_over()
-        else engine.analyse(
-            end, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
+        else analyse(
+            engine, end, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
         )
     )
     return {
@@ -576,8 +577,8 @@ def _dossier(
     color: bool = board.turn
     elo: int = int(row["player_elo"])
     played: Move = row["played_move"]
-    infos = engine.analyse(
-        board, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
+    infos = analyse(
+        engine, board, chess.engine.Limit(depth=DOSSIER_DEPTH), multipv=MULTIPV
     )
     lines = _engine_lines(board, infos, elo, color)
     best: Move = infos[0]["pv"][0]
@@ -605,7 +606,7 @@ def _dossier(
     if not board.is_check():
         passed = board.copy()
         passed.push(Move.null())
-        info = engine.analyse(passed, chess.engine.Limit(depth=DOSSIER_DEPTH))
+        info = analyse(engine, passed, chess.engine.Limit(depth=DOSSIER_DEPTH))
         threat = {
             "coup": passed.san(info["pv"][0]),
             "eval": _eval(info["score"], elo, color),

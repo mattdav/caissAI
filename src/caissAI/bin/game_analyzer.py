@@ -8,12 +8,14 @@ import chess.pgn
 import pandas as pd
 from beartype import beartype
 from chess import Board, Move
-from chess.engine import PovScore, SimpleEngine
+from chess.engine import Cp, Mate, PovScore, SimpleEngine
 from chess.pgn import Game, GameNode
 from memoization import cached
 from openai import OpenAI
 
 from . import llm_comments
+from .durees import GameTimer
+from .engine_cache import EngineCache, analyse, engine_identity, memoized
 from .moments import MOMENTS_K, build_moments
 from .nags import (
     BRILLIANT_BEST_TOLERANCE,
@@ -191,7 +193,7 @@ def get_position_depth(
     best_moves = []
     depth: list[int] = []
     for time in times:
-        info = engine.analyse(board, chess.engine.Limit(time=time))
+        info = analyse(engine, board, chess.engine.Limit(time=time))
         eval_score = get_es(elo, info["score"].white().score(mate_score=10000))
         best_move = info["pv"][0]
         evals.append(eval_score)
@@ -226,14 +228,39 @@ def get_eval(
     Returns:
         dict: a dictionary containing the two best variations and their score.
     """
-    info = engine.analyse(board, chess.engine.Limit(depth=depth))
+    info = analyse(engine, board, chess.engine.Limit(depth=depth))
     eval_result = {"variation": info["pv"], "score": info["score"]}
     return eval_result
 
 
+def _encode_evaluation(evaluation: dict[str, Any]) -> dict[str, Any]:
+    """Forme JSON d'une évaluation de `evaluate_position`."""
+    relative = evaluation["score"].relative
+    return {
+        "variation": [move.uci() for move in evaluation["variation"]],
+        "cp": relative.cp if isinstance(relative, Cp) else None,
+        "mat": relative.moves if isinstance(relative, Mate) else None,
+        "trait": evaluation["score"].turn,
+        "analyse_rapide": evaluation["quick_best_move"].uci(),
+    }
+
+
+def _decode_evaluation(stored: dict[str, Any]) -> dict[str, Any]:
+    """Évaluation de `evaluate_position` relue de sa forme JSON."""
+    relative = Cp(stored["cp"]) if stored["mat"] is None else Mate(stored["mat"])
+    return {
+        "variation": [Move.from_uci(uci) for uci in stored["variation"]],
+        "score": PovScore(relative, stored["trait"]),
+        "quick_best_move": Move.from_uci(stored["analyse_rapide"]),
+    }
+
+
 @beartype
 def evaluate_position(
-    board: Board, elo: int, engine: chess.engine.SimpleEngine
+    board: Board,
+    elo: int,
+    engine: chess.engine.SimpleEngine,
+    cache: EngineCache | None = None,
 ) -> dict[str, Any]:
     """Assess a position according to its complexity.
 
@@ -241,26 +268,47 @@ def evaluate_position(
         board (Board): The position to analyse.
         elo (int): The player's ELO.
         engine (chess.engine.SimpleEngine): The engine to use.
+        cache (EngineCache, optional): Disk cache of the evaluations. The depth
+            comes from two time-limited analyses, so a cached position keeps
+            the same evaluation from one run to the next.
 
     Returns:
         dict: A dictionary containing the best variation, its score and the best
         move of the quick analysis (`quick_best_move`).
     """
-    depth, quick_best_move = get_position_depth(board, elo, engine)
-    eval_result = get_eval(board, engine, depth)
-    eval_result["quick_best_move"] = quick_best_move
-    return eval_result
+
+    def compute() -> dict[str, Any]:
+        depth, quick_best_move = get_position_depth(board, elo, engine)
+        eval_result = get_eval(board, engine, depth)
+        eval_result["quick_best_move"] = quick_best_move
+        return eval_result
+
+    key = {
+        "fen": board.fen(),
+        "elo": elo,
+        "moteur": engine_identity(engine) if cache is not None else "",
+    }
+    return memoized(
+        cache,
+        "evaluate_position",
+        key,
+        compute,
+        (_encode_evaluation, _decode_evaluation),
+    )
 
 
 @beartype
 def process_row(
-    row_data: tuple[GameNode, int, Move, Move], engine_path: Path
+    row_data: tuple[GameNode, int, Move, Move],
+    engine_path: Path,
+    cache: EngineCache | None = None,
 ) -> dict[str, Any]:
     """Get position and likeliest position evaluations.
 
     Args:
         row_data (tuple): List with needed infos.
         engine_path (Path): Path to the engine.
+        cache (EngineCache, optional): Disk cache of the evaluations.
 
     Returns:
         dict[str, Any]: Dictionary with the two evaluations.
@@ -269,7 +317,9 @@ def process_row(
     engine = SimpleEngine.popen_uci(str(engine_path))
     engine.configure({"Threads": 2, "Hash": 256})
     evals: dict[str, Any] = {}
-    evals["played_move_eval"] = evaluate_position(node.board(), player_elo, engine)
+    evals["played_move_eval"] = evaluate_position(
+        node.board(), player_elo, engine, cache
+    )
     evals["likeliest_move_eval"] = evals["played_move_eval"]
     if played_move != likeliest_move:
         # Build the likeliest board by copying the parent board and pushing the
@@ -278,7 +328,7 @@ def process_row(
         likeliest_board = node.parent.board()
         likeliest_board.push(likeliest_move)
         evals["likeliest_move_eval"] = evaluate_position(
-            likeliest_board, player_elo, engine
+            likeliest_board, player_elo, engine, cache
         )
     engine.quit()
     return evals
@@ -286,7 +336,10 @@ def process_row(
 
 @beartype
 def evaluate_game(
-    df_game: pd.DataFrame, engine_path: Path, workers: int
+    df_game: pd.DataFrame,
+    engine_path: Path,
+    workers: int,
+    cache: EngineCache | None = None,
 ) -> pd.DataFrame:
     """Process each node of the game to get its evaluations.
 
@@ -294,6 +347,7 @@ def evaluate_game(
         df_game (pd.DataFrame): Dataframe of the game.
         engine_path (Path): Path to the engine.
         workers (int): Number of CPU workers to use in parallel.
+        cache (EngineCache, optional): Disk cache of the evaluations.
 
     Returns:
         pd.DataFrame: The dataframe with evaluations added.
@@ -305,7 +359,7 @@ def evaluate_game(
             ["node", "player_elo", "played_move", "likeliest_move"]
         ].itertuples(index=False)
     ]
-    process_func = partial(process_row, engine_path=engine_path)
+    process_func = partial(process_row, engine_path=engine_path, cache=cache)
     with ThreadPoolExecutor(max_workers=workers) as executor:
         evals: list[dict[str, Any]] = list(executor.map(process_func, row_data))
     df_evals = pd.json_normalize(evals)
@@ -323,6 +377,7 @@ def get_nags(
     player_elo: int,
     trap: Trap | None = None,
     brilliance: Brilliance | None = None,
+    played_move_proba: float = 0.0,
 ) -> dict[str, Any]:
     """Compare the player's move performance with the best one.
     We use the two following references to classify a move.
@@ -337,8 +392,9 @@ def get_nags(
     A blunder reduces the player's advantage by a magnitude of 3 or more and
     its expected score by at least 0.2.
     A move is defined as brilliant (`!!`, see `nags.is_brilliant`, Stockfish only)
-    if it is nearly the best move, nearly the only one, leads to a good result and
-    is objectively difficult (sacrifice, quiet move, found late by the engine).
+    if it is nearly the best move, nearly the only one, leads to a good result,
+    is objectively difficult (sacrifice, quiet move, found late by the engine)
+    and Toby gives it a low probability (`BRILLIANT_HUMAN_PROBA_MAX`).
 
     A move is defined as good if :
 
@@ -362,6 +418,7 @@ def get_nags(
         and after the best move, None if the move is not a candidate.
         brilliance (Brilliance, optional): The Stockfish facts of the move,
         None if the move is not a candidate.
+        played_move_proba (float): Toby's probability of the played move.
 
     Returns:
         dict: A dictionary with all needed informations.
@@ -408,10 +465,11 @@ def get_nags(
         elif es_after_before_delta <= -0.05 and adv_after_before_delta >= 1:
             nag_dict["nag"] = [chess.pgn.NAG_DUBIOUS_MOVE]
         elif brilliance is not None and is_brilliant(
-            es_before_move, es_after_move, brilliance
+            es_before_move, es_after_move, brilliance, played_move_proba
         ):
             nag_dict["nag"] = [chess.pgn.NAG_BRILLIANT_MOVE]
             nag_dict["brilliant_gap"] = brilliance.es_best - brilliance.es_alternative
+            nag_dict["brilliant_proba"] = played_move_proba
             nag_dict["brilliant_reasons"] = [
                 reason
                 for reason, present in (
@@ -473,7 +531,9 @@ def get_comment(
             f"{100 * nag_dict['brilliant_gap']:.2f}% d'espérance de gain pour "
             f"les {player_color} ; "
             + ", ".join(reasons[reason] for reason in nag_dict["brilliant_reasons"])
-            + "."
+            + ". Coup joué par environ "
+            f"{100 * nag_dict['brilliant_proba']:.0f}% des joueurs de ce niveau "
+            "selon Toby."
         )
     elif chess.pgn.NAG_GOOD_MOVE in nag_dict["nag"]:
         comment = (
@@ -599,6 +659,7 @@ def summarise_game(game: Game, client: OpenAI, openai_model: str) -> Game:
         "résumer les réussites et les erreurs de noirs ainsi que ce qu'ils "
         "doivent améliorer.",
     )
+    llm_comments.log_usage(response, "résumé")
     game.end().comment += f" - {response.output_text}"
     return game
 
@@ -614,7 +675,6 @@ class _Candidate:
     player_elo: int
     opponent_elo: int
     played_probs: dict[str, float] | None
-    best_probs: dict[str, float] | None
     brilliant: bool
 
 
@@ -631,41 +691,44 @@ def _es_after_before_delta(
 
 @beartype
 def process_candidate(
-    candidate: _Candidate, engine_path: Path
-) -> tuple[Trap | None, Brilliance | None]:
-    """Evaluate a candidate move with Stockfish.
+    candidate: _Candidate, engine_path: Path, cache: EngineCache | None = None
+) -> tuple[Replies | None, Brilliance | None]:
+    """Evaluate the played move of a candidate with Stockfish.
 
-    The replies after the best move are only evaluated if the replies after the
-    played move already pass the absolute and relative thresholds of `!?`.
+    Toby is not asked for the position after the best move here: it is only
+    needed if the replies after the played move already pass the absolute and
+    relative thresholds of `!?` (see `complete_trap`).
 
     Args:
         candidate (_Candidate): The move and its context.
         engine_path (Path): Path to the engine.
+        cache (EngineCache, optional): Disk cache of the evaluations.
 
     Returns:
-        tuple: The `Trap` (None if not a `!?` candidate) and the `Brilliance`
-        (None if not a `!!` candidate).
+        tuple: The replies after the played move (None if not a `!?` candidate
+        or if they fail the thresholds) and the `Brilliance` (None if not a
+        `!!` candidate).
     """
     assert candidate.node.parent is not None
     board_before = candidate.node.parent.board()
     engine = SimpleEngine.popen_uci(str(engine_path))
     engine.configure({"Threads": 2, "Hash": 256})
-    trap: Trap | None = None
+    played: Replies | None = None
     brilliance: Brilliance | None = None
     try:
-        if candidate.played_probs is not None and candidate.best_probs is not None:
-            played = Replies(
+        if candidate.played_probs is not None:
+            replies = Replies(
                 candidate.played_probs,
-                reply_es(candidate.node.board(), engine, candidate.opponent_elo),
+                reply_es(
+                    candidate.node.board(),
+                    engine,
+                    candidate.opponent_elo,
+                    candidate.played_probs,
+                    cache,
+                ),
             )
-            if passes_p_err_thresholds(played):
-                board_best = board_before.copy(stack=False)
-                board_best.push(candidate.best_move)
-                best = Replies(
-                    candidate.best_probs,
-                    reply_es(board_best, engine, candidate.opponent_elo),
-                )
-                trap = Trap(played, best)
+            if passes_p_err_thresholds(replies):
+                played = replies
         if candidate.brilliant:
             brilliance = brilliance_facts(
                 board_before,
@@ -673,15 +736,55 @@ def process_candidate(
                 candidate.quick_best_move,
                 engine,
                 candidate.player_elo,
+                cache,
             )
     finally:
         engine.quit()
-    return trap, brilliance
+    return played, brilliance
+
+
+@beartype
+def complete_trap(
+    candidate: _Candidate,
+    played: Replies,
+    best_probs: dict[str, float],
+    engine_path: Path,
+    cache: EngineCache | None = None,
+) -> Trap:
+    """Evaluate the replies after the best move and build the `Trap`.
+
+    Args:
+        candidate (_Candidate): The move and its context.
+        played (Replies): The replies after the played move.
+        best_probs (dict): Toby's distribution after the best move.
+        engine_path (Path): Path to the engine.
+        cache (EngineCache, optional): Disk cache of the evaluations.
+
+    Returns:
+        Trap: The replies after the played move and after the best move.
+    """
+    assert candidate.node.parent is not None
+    board_best = candidate.node.parent.board()
+    board_best.push(candidate.best_move)
+    engine = SimpleEngine.popen_uci(str(engine_path))
+    engine.configure({"Threads": 2, "Hash": 256})
+    try:
+        best = Replies(
+            best_probs,
+            reply_es(board_best, engine, candidate.opponent_elo, best_probs, cache),
+        )
+    finally:
+        engine.quit()
+    return Trap(played, best)
 
 
 @beartype
 def evaluate_candidates(
-    df: pd.DataFrame, engine_path: Path, toby: TobyEngine, workers: int
+    df: pd.DataFrame,
+    engine_path: Path,
+    toby: TobyEngine,
+    workers: int,
+    cache: EngineCache | None = None,
 ) -> pd.DataFrame:
     """Add the `trap` and `brilliance` columns, only evaluated for candidates.
 
@@ -689,11 +792,17 @@ def evaluate_candidates(
     mistake. It is a `!!` candidate if it is not forced and is the best move
     or nearly so. Other moves keep None in both columns.
 
+    Toby is not shared between threads, so the played moves are evaluated first
+    (Stockfish, in parallel); Toby then gives, one position at a time, the
+    distribution after the best move of the candidates that passed the `!?`
+    thresholds; Stockfish finally completes them in parallel.
+
     Args:
         df (pd.DataFrame): The output of `_build_analysis_columns`.
         engine_path (Path): Path to the engine.
         toby (TobyEngine): Toby, for the position after the best move.
         workers (int): Number of CPU workers to use in parallel.
+        cache (EngineCache, optional): Disk cache of the Stockfish evaluations.
 
     Returns:
         pd.DataFrame: The dataframe with the two columns added.
@@ -714,20 +823,6 @@ def evaluate_candidates(
         brilliant = delta >= -BRILLIANT_BEST_TOLERANCE
         if not (trap_candidate or brilliant):
             continue
-        best_probs: dict[str, float] | None = None
-        if trap_candidate:
-            board_best = row["node"].parent.board()
-            board_best.push(best_move)
-            best_probs = (
-                {}
-                if board_best.is_game_over()
-                else toby.move_probs(
-                    board_best,
-                    int(row["opponent_elo"]),
-                    int(row["player_elo"]),
-                    row["node"].game().headers.get("TimeControl"),
-                )
-            )
         candidates[index] = _Candidate(
             node=row["node"],
             move=row["played_move"],
@@ -736,10 +831,9 @@ def evaluate_candidates(
             player_elo=row["player_elo"],
             opponent_elo=row["opponent_elo"],
             played_probs=row["next_move_probs"] if trap_candidate else None,
-            best_probs=best_probs,
             brilliant=brilliant,
         )
-    process_func = partial(process_candidate, engine_path=engine_path)
+    process_func = partial(process_candidate, engine_path=engine_path, cache=cache)
     with ThreadPoolExecutor(max_workers=workers) as executor:
         facts = dict(
             zip(
@@ -748,8 +842,44 @@ def evaluate_candidates(
                 strict=True,
             )
         )
+    survivors: dict[Any, tuple[Replies, dict[str, float]]] = {}
+    for index, (played, _) in facts.items():
+        if played is None:
+            continue
+        candidate = candidates[index]
+        assert candidate.node.parent is not None
+        board_best = candidate.node.parent.board()
+        board_best.push(candidate.best_move)
+        survivors[index] = (
+            played,
+            {}
+            if board_best.is_game_over()
+            else toby.move_probs(
+                board_best,
+                candidate.opponent_elo,
+                candidate.player_elo,
+                candidate.node.game().headers.get("TimeControl"),
+            ),
+        )
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        traps = dict(
+            zip(
+                survivors,
+                executor.map(
+                    lambda item: complete_trap(
+                        candidates[item[0]],
+                        item[1][0],
+                        item[1][1],
+                        engine_path,
+                        cache,
+                    ),
+                    survivors.items(),
+                ),
+                strict=True,
+            )
+        )
     df = df.copy()
-    df["trap"] = pd.Series({i: f[0] for i, f in facts.items()}, dtype=object)
+    df["trap"] = pd.Series({i: traps.get(i) for i in facts}, dtype=object)
     df["brilliance"] = pd.Series({i: f[1] for i, f in facts.items()}, dtype=object)
     return df
 
@@ -794,6 +924,7 @@ def process_game(
     batch_out: list[llm_comments.PendingGame] | None = None,
     questions: list[Question] | None = None,
     source_pgn: str | None = None,
+    engine_cache: EngineCache | None = None,
 ) -> Game:
     """Iterate through a game from the last theoretical move to the end.
     For each move, detect if it is a critical one.
@@ -831,6 +962,8 @@ def process_game(
             even with ``deep_comments`` at 0.
         source_pgn (str, optional): The player's PGN with its comments and
             variations, hashed for the cache key. Defaults to ``str(game)``.
+        engine_cache (EngineCache, optional): Disk cache of the Stockfish
+            evaluations (Toby's cache is held by ``toby``). None ignores it.
 
     Returns:
         Game: The annotated game.
@@ -845,17 +978,26 @@ def process_game(
     )
     cache_path = cache_dir / f"{key}.json" if deep and cache_dir is not None else None
     cached = llm_comments.load_cache(cache_path)
-    opening_node = _reach_questions(
-        classify_opening(game, config_path / "lichess_eco.parquet"), questions
+    timer = GameTimer(
+        f"{game.headers.get('White', '?')} - {game.headers.get('Black', '?')}"
     )
-    df_game = extract_game_data(opening_node)
-    df_game = get_move_probs(df_game, toby)
-    df_game = evaluate_game(df_game, engine_path=engine_path, workers=n_workers)
+    with timer.step("ouverture"):
+        opening_node = _reach_questions(
+            classify_opening(game, config_path / "lichess_eco.parquet"), questions
+        )
+        df_game = extract_game_data(opening_node)
+    with timer.step("get_move_probs"):
+        df_game = get_move_probs(df_game, toby)
+    with timer.step("evaluate_game"):
+        df_game = evaluate_game(
+            df_game, engine_path=engine_path, workers=n_workers, cache=engine_cache
+        )
     # Build context columns and drop the first two rows that lack prior context
     df_game_to_comment = _build_analysis_columns(df_game)
-    df_game_to_comment = evaluate_candidates(
-        df_game_to_comment, engine_path, toby, n_workers
-    )
+    with timer.step("evaluate_candidates"):
+        df_game_to_comment = evaluate_candidates(
+            df_game_to_comment, engine_path, toby, n_workers, engine_cache
+        )
     # Use named kwargs to make the column→parameter mapping explicit (#9)
     df_game_to_comment["nag_dict"] = df_game_to_comment.apply(
         lambda row: get_nags(
@@ -868,19 +1010,21 @@ def process_game(
             brilliance=(
                 row["brilliance"] if isinstance(row["brilliance"], Brilliance) else None
             ),
+            played_move_proba=row["played_move_proba"],
         ),
         axis=1,
     )
     dossiers: list[dict[str, Any]] = []
     if moments_out is not None or (deep and cached is None):
-        dossiers = build_moments(
-            df_game_to_comment,
-            engine_path,
-            color=player_color,
-            k=deep_comments if deep else MOMENTS_K,
-            annotated=annotated,
-            questions=questions,
-        )
+        with timer.step("build_moments"):
+            dossiers = build_moments(
+                df_game_to_comment,
+                engine_path,
+                color=player_color,
+                k=deep_comments if deep else MOMENTS_K,
+                annotated=annotated,
+                questions=questions,
+            )
     if moments_out is not None:
         moments_out.extend(dossiers)
     df_game_to_comment["comment"] = df_game_to_comment.apply(
@@ -893,15 +1037,18 @@ def process_game(
     )
     commented_game = df_to_pgn(df_game_to_comment)
     if deep:
-        commented_game = _deep_comment(
-            commented_game,
-            dossiers,
-            cached,
-            (openai_client, openai_model, config_path),
-            (cache_path, batch_out),
-        )
+        with timer.step("appel LLM"):
+            commented_game = _deep_comment(
+                commented_game,
+                dossiers,
+                cached,
+                (openai_client, openai_model, config_path),
+                (cache_path, batch_out),
+            )
     elif comment:
-        commented_game = summarise_game(commented_game, openai_client, openai_model)
+        with timer.step("appel LLM"):
+            commented_game = summarise_game(commented_game, openai_client, openai_model)
+    timer.summary()
     return commented_game
 
 

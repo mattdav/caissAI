@@ -37,3 +37,11 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 
 - CAI-009 : `!!` — la fuite d'une pièce en prise n'est plus un coup tranquille (`nags.en_prise`, `Brilliance.is_evasion`), SPEC-003 mise à jour. Change les annotations produites.
 - CAI-008 : consigne « l'argument d'abord » (deux lignes citées au plus, six demi-coups au plus, jamais « le moteur »), avertissement non bloquant `trop de lignes citées` / `citation trop longue` dans `parse_response` (`PROMPT_VERSION` 5). SPEC-003 § Questions du joueur. Recettes R1 (`gpt-6-luna`) et R2 (modèle plus fort) à la charge de Matthieu.
+
+## 2026-12-10
+
+- CAI-011 : durées par étape et tokens LLM journalisés, cache disque des moteurs (`--no-engine-cache`), Toby paresseux, `reply_es` limité aux réponses de Toby plus la meilleure de Stockfish (SPEC-004). Change les annotations produites (à la marge).
+
+## 2026-12-16
+
+- CAI-010 : `!!` réservé aux coups que Toby donne à 10 % au plus (`BRILLIANT_HUMAN_PROBA_MAX`, commentaire citant la probabilité) ; seuils du `!?` recalés sur Toby (`P_err` ≥ 0,10, écart ≥ 0,10) d'après les mesures de SPEC-004. Change les annotations produites.

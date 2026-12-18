@@ -515,3 +515,115 @@ p75 0,005, p90 0,031, p95 0,077, p99 0,279 ; sur les compliquées : médiane
 - [ ] La Conclusion dit « prémisse confirmée » ou « prémisse infirmée » et le
   coût par partie.
 - [ ] Aucun fichier de `src`, `tests`, `pyproject.toml` ni `uv.lock` n'a changé.
+
+## Durée d'exécution (CAI-011)
+
+Parties 315 (Daviaud - Talbot) et 316 (Darrigan - Daviaud) de `mes parties.pgn`,
+Toby 2.0 et Stockfish 19 du poste de mesure, 4 workers, `--no-comment`. L'en-tête
+`Annotator "CaïssAI"` de ces deux parties a été retiré de la copie mesurée, sinon
+elles sont ignorées. Les durées sont celles de `process_game`, en secondes.
+
+### Mesure avant (`main`, sans modification)
+
+| Étape | Partie 315 | Partie 316 | Total |
+| --- | --- | --- | --- |
+| ouverture | 0,7 | 0,6 | 1,3 |
+| `get_move_probs` (Toby, 60 + 66 appels) | 110,6 | 146,1 | 256,7 |
+| `evaluate_game` (Stockfish, 249 + 282 analyses) | 58,8 | 75,4 | 134,2 |
+| `evaluate_candidates` (Toby 16 + 28 appels, Stockfish 55 + 70 analyses) | 192,9 | 630,5 | 823,3 |
+| **Partie** | 363,0 | 852,8 | **1 215,8** |
+
+`evaluate_candidates` représente 68 % du temps.
+
+### Mesure après (première exécution, cache vide)
+
+Même commande par le CLI, cache des moteurs vide : 544 s de bout en bout
+(−55 % ; 1 217 s avant).
+
+| Étape | Partie 315 | Partie 316 | Total |
+| --- | --- | --- | --- |
+| ouverture | 1,1 | 0,6 | 1,7 |
+| `get_move_probs` (Toby, 60 + 66 appels) | 104,5 | 144,9 | 249,4 |
+| `evaluate_game` (Stockfish, 249 + 282 analyses) | 77,8 | 69,6 | 147,4 |
+| `evaluate_candidates` (Toby 0 appel, Stockfish 72 + 87 analyses) | 41,8 | 99,8 | 141,6 |
+| **Partie** | 225,2 | 315,0 | **540,2** |
+
+Aucun des 44 appels Toby de `evaluate_candidates` n'était nécessaire : aucun coup
+joué ne passait les seuils de `P_err`.
+
+### Mesure après (relance, cache plein)
+
+31 s de bout en bout. Toby : 0 appel (60 + 66 réponses lues dans le cache). Stockfish :
+0 analyse (94 + 83 positions et 55 + 63 candidats lus dans le cache). Les 31 s restantes
+sont le lancement des moteurs, la lecture des fichiers et l'écriture du PGN.
+
+### Annotations
+
+- Première exécution et relance : NAGs identiques, coup par coup (vérifié sur les PGN produits).
+- Avant et après : partie 315 identique ; partie 316 identique, sauf un `?!` de plus au
+  coup 30 après les modifications. Les causes possibles sont la limitation de `reply_es`
+  aux réponses de Toby (changement voulu, signalé dans `CHANGELOG.md` et `log.md`) et la
+  profondeur de `get_position_depth`, fondée sur des analyses limitées en temps, donc non
+  déterministe d'une exécution à l'autre ; la mesure ne les sépare pas.
+- Les NAGs ne varient plus d'une relance à l'autre une fois le cache rempli.
+
+## Seuils des NAGs recalés sur Toby 2.0 (CAI-010)
+
+Mesure sur les 1 200 positions de SPEC-004 (graine `20261125`, 60 parties tirées parmi
+322 éligibles), Toby 2.0 (`Rating Source` FIDE, `Time Control` Classical) et Stockfish 19,
+profondeur 16, code de CAI-011, un seul processus. 10 positions n'ont qu'un coup légal
+(écartées) ; 1 190 mesurées. Les critères sont ceux de `bin/nags.py` ; seule la
+probabilité Toby du `!!` est mise de côté.
+
+### `!!` — probabilité Toby du coup joué
+
+17 coups sur 1 190 passent tous les critères Stockfish du `!!`. Leur probabilité Toby,
+triée : 0,006 ; 0,031 ; 0,087 ; 0,563 ; 0,609 ; 0,650 ; 0,694 ; 0,701 ; 0,740 ; 0,740 ;
+0,744 ; 0,779 ; 0,784 ; 0,844 ; 0,920 ; 0,929 ; 0,955.
+
+| Seuil | `!!` retenus |
+| --- | --- |
+| 5 % | 2 |
+| 10 % | 3 |
+| 15 % | 3 |
+| 20 % | 3 |
+
+Les 14 autres sont tous au-dessus de 56 % : la répartition est bimodale, rien entre 8,7 %
+et 56,3 %. Retenu : `BRILLIANT_HUMAN_PROBA_MAX` = 0,10 (cible de Matthieu ; il reste 3
+`!!`, la règle de repli n'a pas à jouer).
+
+Les sept `!!` de la recette (probabilité Toby du coup joué) : 8.Fb3 88,9 %, 23…Dd8 74,5 %,
+33…Cf3+ 95,3 %, 25.Dg4 80,2 %, 22.f4 69,4 %, 25.Cf3 98,4 %, 29.Ch4 90,3 %. Tous
+perdent leur `!!` (33…Cf3+ compris : faux positif de la fiche). Dans cette mesure,
+seuls 33…Cf3+, 22.f4, 25.Cf3 et 29.Ch4 passaient déjà les critères Stockfish.
+
+### `!?` — `P_err`
+
+453 candidats (coup non meilleur, perte ≤ 0,05 d'ES) sur 1 190 positions.
+
+| Quantile | 50 % | 75 % | 90 % | 95 % | 99 % | max |
+| --- | --- | --- | --- | --- | --- | --- |
+| `P_err` après le coup | 0 | 0,013 | 0,092 | 0,196 | 0,657 | 0,851 |
+| `P_err(coup) − P_err(meilleur)` | 0 | 0,001 | 0,045 | 0,140 | 0,630 | |
+
+`!?` retenus (conditions 3 et 4 : seuil absolu, seuil relatif, et écart), sur 453 candidats :
+
+| `P_err` min | écart min | Retenus | Part |
+| --- | --- | --- | --- |
+| 0,40 (avant) | 0,25 (avant) | 6 | 1,3 % |
+| 0,25 | 0,25 | 7 | 1,5 % |
+| 0,20 | 0,20 | 9 | 2,0 % |
+| 0,15 | 0,15 | 15 | 3,3 % |
+| 0,10 | 0,10 | 25 | 5,5 % |
+| 0,10 | 0,05 | > 27 | > 6 % |
+| 0,05 | 0,05 | > 27 | > 6 % |
+
+Règle (réponse à Q4 de CAI-010) : le couple le plus bas, sur une grille de pas 0,05, qui
+retient au plus 6 % des candidats (27 sur 453). Retenu : `SPECULATIVE_P_ERR_MIN` = 0,10 et
+`SPECULATIVE_P_ERR_DELTA_MIN` = 0,10 (25 retenus, 5,5 %). `REPLY_LOSS_MIN`, `REPLY_LOSS_SILLY`
+et `SPECULATIVE_RATIO_MIN` sont inchangés. Avec Toby, les probabilités se concentrent
+sur peu de coups : le seuil de 0,40 de Maia2 ne retenait presque rien.
+
+24.Dg3 : mesuré à 40,4 % de probabilité Toby, il n'est pas candidat `!?` dans cette
+mesure (Stockfish le juge meilleur coup ou perdant plus de 0,05 d'ES à profondeur 16) :
+il n'est pas `!?` avec les seuils retenus.
