@@ -62,6 +62,7 @@ src/caissAI/
 │   ├── position_facts.py    # Faits de position purs (FEN/coups en entrée)
 │   ├── questions.py         # Questions du joueur (balise Q:) et leurs lignes
 │   └── utils.py             # I/O PGN, parsing --games, helpers (get_es, get_advantage…)
+├── banc/                    # Commande `caissAI-banc` : accord des NAGs avec un annotateur (SPEC-005)
 └── config/
     └── lichess_eco.parquet  # Base ECO Lichess, ressource packagée (jamais écrite)
 ```
@@ -165,6 +166,17 @@ complète de Toby ; un coup absent vaut 0) doit être conservée par `get_move_p
 - Limite `nodes=1` + `multipv=500` : une limite de temps couperait la sortie
   au bloc provisoire. `launch` porte le délai de commande à `ENGINE_TIMEOUT_SECONDS`
   (Toby charge son réseau en ~10 s avant le premier `readyok`).
+
+### `banc/` (commande `caissAI-banc`)
+
+- `caissAI-banc --reference <PGN ou dossier> --sortie <dossier> [--elo-defaut 2500]` : NAGs
+  de la ligne principale de l'auteur (`comparaison.author_nags`), hors théorie
+  (`theory_ply`), contre ceux de `process_game(facts_out=...)`, sans commentaire LLM.
+  Sorties `accord.json`, `accord.md`, `ecarts.md` ; une ligne JSON par coup, reprenable par partie.
+- `nags.brilliant_criteria` et `nags.speculative_criteria` exposent les critères un à un ;
+  `is_brilliant` et `is_speculative` en sont le `all(...)`.
+- **Les PGN de référence ne sont jamais copiés dans le dépôt**, ni en entier ni en extrait
+  (droit d'auteur) : les tests utilisent des PGN synthétiques, `data/` est ignoré par git.
 
 ### `bin/engine_cache.py` et `bin/durees.py`
 
