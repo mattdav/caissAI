@@ -925,6 +925,7 @@ def process_game(
     questions: list[Question] | None = None,
     source_pgn: str | None = None,
     engine_cache: EngineCache | None = None,
+    facts_out: list[dict[str, Any]] | None = None,
 ) -> Game:
     """Iterate through a game from the last theoretical move to the end.
     For each move, detect if it is a critical one.
@@ -964,6 +965,10 @@ def process_game(
             variations, hashed for the cache key. Defaults to ``str(game)``.
         engine_cache (EngineCache, optional): Disk cache of the Stockfish
             evaluations (Toby's cache is held by ``toby``). None ignores it.
+        facts_out (list, optional): If given, receives one record per analysed
+            move (``node``, ``is_forced``, ``played_move_proba``, ``nag_dict``,
+            ``brilliance``, ``trap``, ``best_move_variation``), for the
+            evaluation bench. The annotated game is not modified.
 
     Returns:
         Game: The annotated game.
@@ -1014,6 +1019,20 @@ def process_game(
         ),
         axis=1,
     )
+    if facts_out is not None:
+        columns = [
+            "node",
+            "is_forced",
+            "played_move_proba",
+            "nag_dict",
+            "brilliance",
+            "trap",
+            "best_move_variation",
+        ]
+        facts_out.extend(
+            {str(key): value for key, value in record.items()}
+            for record in df_game_to_comment[columns].to_dict("records")
+        )
     dossiers: list[dict[str, Any]] = []
     if moments_out is not None or (deep and cached is None):
         with timer.step("build_moments"):

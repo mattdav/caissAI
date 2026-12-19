@@ -418,6 +418,102 @@ Points ouverts, tranchés par CAI-003 sur de vraies parties :
   - coups « loufoques » : parmi les positions où le coup le plus probable perd ≥ 0,20
     d'ES, part où le joueur l'a réellement joué.
 
+## Axiomes des NAGs
+
+Cette section écrit en un seul endroit ce que caissAI appelle `!!`, `!`, `!?`,
+`?!`, `?` et `??`, tel que le code le décide après CAI-010 (`bin/nags.py` et
+`game_analyzer.get_nags`). Elle ne change aucun critère (CAI-012). Les NAGs
+négatifs se définissent objectivement, par la perte d'espérance de gain (ES, formule
+d'Oracle, `utils.get_es`, selon l'Elo du joueur) et par l'écart de magnitude
+d'avantage (`utils.get_advantage`, valeur absolue). Les NAGs positifs reposent sur
+des **axiomes** : des choix assumés et contestables, listés ci-dessous avec ce
+qu'ils écartent. Les seuils sans nom (`!` et NAGs négatifs) sont des littéraux de
+`get_nags`.
+
+Un coup forcé (un seul coup légal) reçoit `$8` et aucun autre NAG de coup.
+Un `!!` de grand maître n'est pas un `!!` de joueur de club : la difficulté humaine
+passe par Toby, la probabilité du coup au niveau du joueur (CAI-010).
+
+### `!!` — coup brillant (`nags.is_brilliant`)
+
+- Définition opérationnelle : un coup à au plus `BRILLIANT_BEST_TOLERANCE` (0,02)
+  d'ES du meilleur coup, **quasi unique** (écart d'ES avec le 2e meilleur coup, MultiPV 2,
+  d'au moins `BRILLIANT_UNIQUE_GAP_MIN` = 0,15), au résultat bon (ES après le coup
+  ≥ `BRILLIANT_RESULT_MIN` = 0,5, ou gain ≥ `BRILLIANT_RESCUE_GAIN_MIN` = 0,20 sur le 2e
+  coup), **difficile** (sacrifice, coup tranquille ou coup trouvé tard par l'analyse
+  rapide) et **improbable** pour le joueur (probabilité Toby du coup joué ≤
+  `BRILLIANT_HUMAN_PROBA_MAX` = 0,10). Analyses à `CANDIDATE_DEPTH` (16).
+- Décision de Matthieu : `!!` n'exige pas de sacrifice. La difficulté peut venir d'un
+  sacrifice, d'un coup tranquille ou d'un coup trouvé tard (`is_brilliant`) ; le
+  critère humain passe par Toby (CAI-010). La fuite d'une pièce en prise n'est pas un
+  coup tranquille (`Brilliance.is_evasion`, CAI-009).
+- **Ce que l'axiome écarte** : le coup que Toby juge probable pour ce niveau, même
+  unique et gagnant ; le coup presque équivalent à une alternative (écart < 0,15) ; le
+  coup qui perd plus de 0,02 d'ES ; le coup évident (prise ou échec, en tête de
+  l'analyse rapide, sans sacrifice).
+
+### `!` — bon coup (`get_nags`)
+
+- Définition opérationnelle : l'ES du joueur après son coup dépasse de 0,10 au moins
+  l'ES qu'il avait après son coup précédent, et l'avantage a varié d'au moins 2 crans de
+  magnitude sur la même durée (littéraux `0.1` et `2` de `get_nags`, colonnes
+  `two_moves_before_score`).
+- Décision de Matthieu : `!` est le NAG positif le plus objectif : il ne dépend ni de
+  Toby ni du coup alternatif, seulement de l'évolution de l'évaluation.
+- **Ce que l'axiome écarte** : le coup qui se contente de garder l'avantage ; tout coup
+  qui perd de l'ES par rapport au meilleur (déjà classé `?!`, `?` ou `??`). Le gain est
+  mesuré depuis le dernier coup du joueur : il inclut donc une erreur adverse
+  intervenue entre les deux, et ne dit pas si le coup était le meilleur.
+
+### `!?` — coup piégeux (`nags.is_speculative`)
+
+- Définition opérationnelle : un coup qui n'est pas le meilleur coup de l'analyse, perd
+  au plus `SPECULATIVE_LOSS_MAX` (0,05) d'ES, et rend l'adversaire susceptible de se
+  tromper : `P_err` (somme des probabilités Toby des réponses perdant au moins
+  `REPLY_LOSS_MIN` = 0,10 d'ES et moins de `REPLY_LOSS_SILLY` = 0,30) après le coup est
+  ≥ `SPECULATIVE_P_ERR_MIN` (0,10), dépasse de `SPECULATIVE_P_ERR_DELTA_MIN` (0,10) celle
+  après le meilleur coup, et, si la réponse la plus probable est perdante, vaut
+  `SPECULATIVE_RATIO_MIN` (2) fois la probabilité de la 2e.
+- Décision de Matthieu : `!?` n'est jamais le meilleur coup (décision du 2026-11-26,
+  maintenue le 2026-12-12). La question d'un `!?` sur un meilleur coup clivant reste
+  ouverte : à rouvrir avec des exemples du banc (SPEC-005).
+- **Ce que l'axiome écarte** : le meilleur coup, même s'il pose un piège ; le coup
+  quelconque dans une position déjà difficile (le piège doit venir du coup) ; les
+  réponses « loufoques » (perte ≥ 0,30 d'ES) ; le piège dont la réponse la plus
+  probable est perdante mais pas nettement dominante.
+
+### `?!` — coup douteux (`get_nags`)
+
+- Définition opérationnelle : l'ES baisse d'au moins 0,05 par rapport à la position
+  avant le coup (meilleur coup) et la magnitude d'avantage varie d'au moins 1.
+- **Ce que l'axiome écarte** : la perte d'ES sans changement de cran d'avantage, et la
+  perte inférieure à 0,05 ; il ne regarde pas si l'adversaire a de quoi punir.
+
+### `?` — erreur (`get_nags`)
+
+- Définition opérationnelle : l'ES baisse d'au moins 0,20 (sans que la magnitude varie
+  de 3), ou d'au moins 0,10 avec une variation de magnitude d'au moins 2.
+- **Ce que l'axiome écarte** : la perte comprise entre 0,05 et 0,10 (`?!` au plus) ;
+  la perte de 0,10 à 0,20 sans variation de 2 crans d'avantage.
+
+### `??` — gaffe (`get_nags`)
+
+- Définition opérationnelle : l'ES baisse d'au moins 0,20 **et** la magnitude d'avantage
+  varie d'au moins 3.
+- **Ce que l'axiome écarte** : la grosse perte d'ES qui reste dans le même régime
+  d'avantage (déclassée en `?`), par exemple dans une position déjà gagnée ou perdue.
+
+### Priorité entre critères
+
+Un coup reçoit au plus un NAG de coup. `get_nags` applique, dans cet ordre, le premier
+critère rempli, puis ajoute le NAG de position (`$10` à `$19`, `get_nag_advantage`) :
+
+1. coup forcé : `$8`, rien d'autre ;
+2. `??`, puis `?`, puis `?!` : les NAGs négatifs l'emportent sur tout NAG positif ;
+3. `!!` (si le coup est candidat, voir `evaluate_candidates`) ;
+4. `!` ;
+5. `!?` en dernier : un coup qui mérite `!` ne reçoit jamais `!?`.
+
 ## Remplacement de Maia2 par Toby (CAI-002)
 
 La feature ne dépend pas de CAI-002 : Maia2 rend déjà la distribution complète des

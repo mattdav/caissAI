@@ -153,6 +153,26 @@ def passes_p_err_thresholds(replies: Replies) -> bool:
 
 
 @beartype
+def speculative_criteria(es_after_before_delta: float, trap: Trap) -> dict[str, bool]:
+    """Conditions du `!?` (SPEC-003), chacune avec son verdict.
+
+    Args:
+        es_after_before_delta: ES après le coup moins ES avant, pour le joueur.
+        trap: Réponses adverses après le coup joué et après le meilleur coup.
+
+    Returns:
+        dict[str, bool]: `{condition: remplie}` ; le coup mérite `!?` si toutes le
+        sont.
+    """
+    return {
+        "pas_une_erreur": es_after_before_delta >= -SPECULATIVE_LOSS_MAX - _EPSILON,
+        "seuils_p_err": passes_p_err_thresholds(trap.played),
+        "piege_vient_du_coup": p_err(trap.played) - p_err(trap.best)
+        >= SPECULATIVE_P_ERR_DELTA_MIN - _EPSILON,
+    }
+
+
+@beartype
 def is_speculative(es_after_before_delta: float, trap: Trap) -> bool:
     """Critère `!?` : le coup piégeux (SPEC-003, cinq conditions).
 
@@ -163,12 +183,41 @@ def is_speculative(es_after_before_delta: float, trap: Trap) -> bool:
     Returns:
         bool: True si le coup mérite `!?`.
     """
-    return (
-        es_after_before_delta >= -SPECULATIVE_LOSS_MAX - _EPSILON
-        and passes_p_err_thresholds(trap.played)
-        and p_err(trap.played) - p_err(trap.best)
-        >= SPECULATIVE_P_ERR_DELTA_MIN - _EPSILON
-    )
+    return all(speculative_criteria(es_after_before_delta, trap).values())
+
+
+@beartype
+def brilliant_criteria(
+    es_before_move: float,
+    es_after_move: float,
+    brilliance: Brilliance,
+    played_move_proba: float,
+) -> dict[str, bool]:
+    """Conditions du `!!` (SPEC-003), chacune avec son verdict.
+
+    Args:
+        es_before_move: ES du meilleur coup avant le coup, pour le joueur.
+        es_after_move: ES après le coup joué, pour le joueur.
+        brilliance: Faits Stockfish du coup.
+        played_move_proba: Probabilité Toby du coup joué (0 s'il est absent).
+
+    Returns:
+        dict[str, bool]: `{condition: remplie}` ; le coup mérite `!!` si toutes le
+        sont.
+    """
+    return {
+        "proche_du_meilleur": es_before_move - es_after_move
+        <= BRILLIANT_BEST_TOLERANCE + _EPSILON,
+        "coup_quasi_unique": brilliance.es_best - brilliance.es_alternative
+        >= BRILLIANT_UNIQUE_GAP_MIN - _EPSILON,
+        "resultat": es_after_move >= BRILLIANT_RESULT_MIN - _EPSILON
+        or es_after_move - brilliance.es_alternative
+        >= BRILLIANT_RESCUE_GAIN_MIN - _EPSILON,
+        "difficile": brilliance.is_sacrifice
+        or brilliance.is_quiet
+        or brilliance.found_late,
+        "improbable": played_move_proba <= BRILLIANT_HUMAN_PROBA_MAX + _EPSILON,
+    }
 
 
 @beartype
@@ -189,17 +238,11 @@ def is_brilliant(
     Returns:
         bool: True si le coup mérite `!!`.
     """
-    near_best = es_before_move - es_after_move <= BRILLIANT_BEST_TOLERANCE + _EPSILON
-    gap = brilliance.es_best - brilliance.es_alternative
-    unique = gap >= BRILLIANT_UNIQUE_GAP_MIN - _EPSILON
-    result = (
-        es_after_move >= BRILLIANT_RESULT_MIN - _EPSILON
-        or es_after_move - brilliance.es_alternative
-        >= BRILLIANT_RESCUE_GAIN_MIN - _EPSILON
+    return all(
+        brilliant_criteria(
+            es_before_move, es_after_move, brilliance, played_move_proba
+        ).values()
     )
-    difficult = brilliance.is_sacrifice or brilliance.is_quiet or brilliance.found_late
-    improbable = played_move_proba <= BRILLIANT_HUMAN_PROBA_MAX + _EPSILON
-    return near_best and unique and result and difficult and improbable
 
 
 @beartype

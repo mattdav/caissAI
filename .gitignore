@@ -171,3 +171,6 @@ maia2_models/
 
 # .claude/progress.log est versionné malgré la règle générique *.log ci-dessus
 !.claude/progress.log
+
+# Données de référence (PGN sous droit d'auteur) : jamais dans le dépôt
+/data/
