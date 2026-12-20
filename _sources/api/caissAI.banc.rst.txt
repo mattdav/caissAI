@@ -1,0 +1,16 @@
+caissAI.banc package
+====================
+
+.. automodule:: caissAI.banc
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+Submodules
+----------
+
+.. toctree::
+   :maxdepth: 4
+
+   caissAI.banc.comparaison
+   caissAI.banc.rapport

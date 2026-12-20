@@ -1,0 +1,346 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.banc.comparaison &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">caissAI</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">caissAI.banc.comparaison</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for caissAI.banc.comparaison</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Comparaison des NAGs de coup de caissAI à ceux d&#39;un annotateur (CAI-012).</span>
+
+<span class="sd">Fonctions pures : parties et faits en entrée, enregistrements JSON en sortie.</span>
+<span class="sd">Seule la ligne principale compte, et seuls les coups joués après la sortie de</span>
+<span class="sd">théorie ; aucun commentaire de l&#39;annotateur n&#39;est lu ni gardé.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">chess.pgn</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess.pgn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Game</span><span class="p">,</span> <span class="n">GameNode</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">caissAI.bin.game_analyzer</span><span class="w"> </span><span class="kn">import</span> <span class="n">classify_opening</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">caissAI.bin.nags</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">Brilliance</span><span class="p">,</span>
+    <span class="n">Trap</span><span class="p">,</span>
+    <span class="n">brilliant_criteria</span><span class="p">,</span>
+    <span class="n">speculative_criteria</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">caissAI.bin.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">copy_game</span>
+
+<span class="c1">#: NAGs de coup (`$1` à `$6`) comparés, du plus positif au plus négatif.</span>
+<span class="n">SYMBOLES</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BRILLIANT_MOVE</span><span class="p">:</span> <span class="s2">&quot;!!&quot;</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_GOOD_MOVE</span><span class="p">:</span> <span class="s2">&quot;!&quot;</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SPECULATIVE_MOVE</span><span class="p">:</span> <span class="s2">&quot;!?&quot;</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_DUBIOUS_MOVE</span><span class="p">:</span> <span class="s2">&quot;?!&quot;</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_MISTAKE</span><span class="p">:</span> <span class="s2">&quot;?&quot;</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BLUNDER</span><span class="p">:</span> <span class="s2">&quot;??&quot;</span><span class="p">,</span>
+<span class="p">}</span>
+<span class="c1">#: NAGs positifs, listés dans `ecarts.md`.</span>
+<span class="n">POSITIFS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_BRILLIANT_MOVE</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_GOOD_MOVE</span><span class="p">,</span>
+    <span class="n">chess</span><span class="o">.</span><span class="n">pgn</span><span class="o">.</span><span class="n">NAG_SPECULATIVE_MOVE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_ELO_HEADERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;WhiteElo&quot;</span><span class="p">,</span> <span class="s2">&quot;BlackElo&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="move_nag">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.move_nag">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">move_nag</span><span class="p">(</span><span class="n">nags</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;NAG de coup (`$1` à `$6`) d&#39;un ensemble de NAGs, ignorant les autres.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        nags: NAGs portés par un coup.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le plus petit NAG de coup, ou None s&#39;il n&#39;y en a pas.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; move_nag({14, 3})</span>
+<span class="sd">        3</span>
+<span class="sd">        &gt;&gt;&gt; move_nag([8, 10]) is None</span>
+<span class="sd">        True</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">nag</span> <span class="k">for</span> <span class="n">nag</span> <span class="ow">in</span> <span class="n">nags</span> <span class="k">if</span> <span class="n">nag</span> <span class="ow">in</span> <span class="n">SYMBOLES</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="author_nags">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.author_nags">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">author_nags</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;NAGs de coup posés par l&#39;annotateur sur la ligne principale.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game: Partie de référence, variantes comprises (elles sont ignorées).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        `{demi-coup: NAG}` ; le demi-coup 1 est le premier coup des blancs.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span> <span class="o">=</span> <span class="n">game</span>
+    <span class="k">while</span> <span class="n">node</span><span class="o">.</span><span class="n">variations</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">variations</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">nag</span> <span class="o">=</span> <span class="n">move_nag</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">nags</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">nag</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">found</span><span class="p">[</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()]</span> <span class="o">=</span> <span class="n">nag</span>
+    <span class="k">return</span> <span class="n">found</span></div>
+
+
+
+<div class="viewcode-block" id="theory_ply">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.theory_ply">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">theory_ply</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span> <span class="n">config_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Dernier demi-coup de théorie, selon la détection d&#39;ouverture de caissAI.</span>
+
+<span class="sd">    La partie n&#39;est pas modifiée. Les coups d&#39;un demi-coup supérieur sont ceux</span>
+<span class="sd">    que `process_game` analyse.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game: Partie de référence.</span>
+<span class="sd">        config_path: Dossier `config/` de caissAI (base ECO).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Demi-coup de la dernière position de théorie (0 : aucune).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">classify_opening</span><span class="p">(</span><span class="n">copy_game</span><span class="p">(</span><span class="n">game</span><span class="p">),</span> <span class="n">config_path</span> <span class="o">/</span> <span class="s2">&quot;lichess_eco.parquet&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="apply_default_elo">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.apply_default_elo">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_default_elo</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span> <span class="n">elo_default</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Pose `elo_default` sur les en-têtes Elo absents ou illisibles.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game: Partie à préparer (modifiée).</span>
+<span class="sd">        elo_default: Elo de repli pour Toby.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Les en-têtes remplacés (`WhiteElo`, `BlackElo`), vide si les deux étaient lus.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; g = Game()</span>
+<span class="sd">        &gt;&gt;&gt; g.headers[&quot;WhiteElo&quot;] = &quot;2700&quot;</span>
+<span class="sd">        &gt;&gt;&gt; apply_default_elo(g, 2500), g.headers[&quot;BlackElo&quot;]</span>
+<span class="sd">        ([&#39;BlackElo&#39;], &#39;2500&#39;)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">replaced</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">header</span> <span class="ow">in</span> <span class="n">_ELO_HEADERS</span><span class="p">:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="n">header</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">elo_default</span><span class="p">)</span>
+            <span class="n">replaced</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">header</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">replaced</span></div>
+
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_notation</span><span class="p">(</span><span class="n">node</span><span class="p">:</span> <span class="n">GameNode</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coup en notation numérotée, ex. `59.h4` ou `59...Kg7`.&quot;&quot;&quot;</span>
+    <span class="k">assert</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">node</span><span class="o">.</span><span class="n">move</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">san</span> <span class="o">=</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">san</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">move</span><span class="p">)</span>
+    <span class="n">number</span> <span class="o">=</span> <span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">san</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">%</span> <span class="mi">2</span> <span class="o">==</span> <span class="mi">1</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">...</span><span class="si">{</span><span class="n">san</span><span class="si">}</span><span class="s2">&quot;</span>
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_criteria</span><span class="p">(</span>
+    <span class="n">fact</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">es_before</span><span class="p">:</span> <span class="nb">float</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Critères de `is_brilliant` et de `is_speculative`, None si non évalués.&quot;&quot;&quot;</span>
+    <span class="n">nag_dict</span> <span class="o">=</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">]</span>
+    <span class="n">brilliance</span><span class="p">,</span> <span class="n">trap</span> <span class="o">=</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;brilliance&quot;</span><span class="p">],</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;trap&quot;</span><span class="p">]</span>
+    <span class="n">brilliant</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">brilliant_criteria</span><span class="p">(</span>
+            <span class="n">es_before</span><span class="p">,</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;es_after_move&quot;</span><span class="p">],</span> <span class="n">brilliance</span><span class="p">,</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">brilliance</span><span class="p">,</span> <span class="n">Brilliance</span><span class="p">)</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">speculative</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">speculative_criteria</span><span class="p">(</span><span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;es_after_before_delta&quot;</span><span class="p">],</span> <span class="n">trap</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">trap</span><span class="p">,</span> <span class="n">Trap</span><span class="p">)</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">brilliant</span><span class="p">,</span> <span class="n">speculative</span>
+
+
+<div class="viewcode-block" id="compare_moves">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.compare_moves">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compare_moves</span><span class="p">(</span>
+    <span class="n">game_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">author</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">facts</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">theory</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Un enregistrement par coup comparé : NAG de l&#39;auteur et de caissAI.</span>
+
+<span class="sd">    Les coups jusqu&#39;à la sortie de théorie ne sont pas comparés, quel que soit</span>
+<span class="sd">    leur NAG chez l&#39;auteur.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game_id: Identifiant de la partie.</span>
+<span class="sd">        author: NAGs de l&#39;annotateur (voir `author_nags`).</span>
+<span class="sd">        facts: Enregistrements de `process_game(facts_out=...)`.</span>
+<span class="sd">        theory: Dernier demi-coup de théorie (voir `theory_ply`).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Les enregistrements JSON, dans l&#39;ordre de la partie.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">fact</span> <span class="ow">in</span> <span class="n">facts</span><span class="p">:</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;node&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">theory</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">nag_dict</span> <span class="o">=</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;nag_dict&quot;</span><span class="p">]</span>
+        <span class="n">es_after</span> <span class="o">=</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;es_after_move&quot;</span><span class="p">]</span>
+        <span class="n">es_before</span> <span class="o">=</span> <span class="n">es_after</span> <span class="o">-</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;es_after_before_delta&quot;</span><span class="p">]</span>
+        <span class="n">brilliant</span><span class="p">,</span> <span class="n">speculative</span> <span class="o">=</span> <span class="n">_criteria</span><span class="p">(</span><span class="n">fact</span><span class="p">,</span> <span class="n">es_before</span><span class="p">)</span>
+        <span class="n">records</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;partie&quot;</span><span class="p">:</span> <span class="n">game_id</span><span class="p">,</span>
+                <span class="s2">&quot;demi_coup&quot;</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">(),</span>
+                <span class="s2">&quot;coup&quot;</span><span class="p">:</span> <span class="n">_notation</span><span class="p">(</span><span class="n">node</span><span class="p">),</span>
+                <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">fen</span><span class="p">()</span> <span class="k">if</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;auteur&quot;</span><span class="p">:</span> <span class="n">author</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">()),</span>
+                <span class="s2">&quot;caissai&quot;</span><span class="p">:</span> <span class="n">move_nag</span><span class="p">(</span><span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]),</span>
+                <span class="s2">&quot;es_avant&quot;</span><span class="p">:</span> <span class="n">es_before</span><span class="p">,</span>
+                <span class="s2">&quot;es_apres&quot;</span><span class="p">:</span> <span class="n">es_after</span><span class="p">,</span>
+                <span class="s2">&quot;gain_es_sur_deux_coups&quot;</span><span class="p">:</span> <span class="n">nag_dict</span><span class="p">[</span><span class="s2">&quot;es_after_two_moves_before_delta&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;proba_toby&quot;</span><span class="p">:</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;played_move_proba&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;meilleur_coup&quot;</span><span class="p">:</span> <span class="n">fact</span><span class="p">[</span><span class="s2">&quot;best_move_variation&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">uci</span><span class="p">(),</span>
+                <span class="s2">&quot;criteres_brillant&quot;</span><span class="p">:</span> <span class="n">brilliant</span><span class="p">,</span>
+                <span class="s2">&quot;criteres_piegeux&quot;</span><span class="p">:</span> <span class="n">speculative</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">records</span></div>
+
+
+
+<div class="viewcode-block" id="tally">
+<a class="viewcode-back" href="../../../api/caissAI.banc.comparaison.html#caissAI.banc.comparaison.tally">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">tally</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Comptes par NAG : annotés par l&#39;auteur, trouvés, manqués, inventés.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        records: Enregistrements de `compare_moves`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        `{symbole: {annotes, trouves, manques, inventes}}` pour les six NAGs.</span>
+<span class="sd">        Un coup manqué est un NAG de l&#39;auteur absent ou différent chez caissAI ;</span>
+<span class="sd">        un coup inventé porte un NAG chez caissAI et aucun chez l&#39;auteur.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">symbol</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;annotes&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;trouves&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;manques&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;inventes&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">SYMBOLES</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="n">author</span><span class="p">,</span> <span class="n">caissai</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">&quot;auteur&quot;</span><span class="p">],</span> <span class="n">record</span><span class="p">[</span><span class="s2">&quot;caissai&quot;</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">author</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">counts</span><span class="p">[</span><span class="n">SYMBOLES</span><span class="p">[</span><span class="n">author</span><span class="p">]]</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;annotes&quot;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;trouves&quot;</span> <span class="k">if</span> <span class="n">caissai</span> <span class="o">==</span> <span class="n">author</span> <span class="k">else</span> <span class="s2">&quot;manques&quot;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="n">caissai</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">counts</span><span class="p">[</span><span class="n">SYMBOLES</span><span class="p">[</span><span class="n">caissai</span><span class="p">]][</span><span class="s2">&quot;inventes&quot;</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">counts</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

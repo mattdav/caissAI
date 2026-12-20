@@ -47,6 +47,7 @@
 <li class="toctree-l1 current"><a class="reference internal" href="modules.html">caissAI</a><ul class="current">
 <li class="toctree-l2 current"><a class="reference internal" href="caissAI.html">caissAI package</a><ul class="current">
 <li class="toctree-l3 current"><a class="reference internal" href="caissAI.html#subpackages">Subpackages</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="caissAI.banc.html">caissAI.banc package</a></li>
 <li class="toctree-l4 current"><a class="reference internal" href="caissAI.bin.html">caissAI.bin package</a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.config.html">caissAI.config package</a></li>
 <li class="toctree-l4"><a class="reference internal" href="caissAI.log.html">caissAI.log package</a></li>
@@ -212,6 +213,29 @@ alternative (coup unique légal).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.nags.brilliant_criteria">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">brilliant_criteria</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_before_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">es_after_move</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">brilliance</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">played_move_proba</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#brilliant_criteria"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.brilliant_criteria" title="Link to this definition"></a></dt>
+<dd><p>Conditions du <cite>!!</cite> (SPEC-003), chacune avec son verdict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>es_before_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – ES du meilleur coup avant le coup, pour le joueur.</p></li>
+<li><p><strong>es_after_move</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – ES après le coup joué, pour le joueur.</p></li>
+<li><p><strong>brilliance</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.nags.Brilliance" title="caissAI.bin.nags.Brilliance"><code class="xref py py-class docutils literal notranslate"><span class="pre">Brilliance</span></code></a></span>) – Faits Stockfish du coup.</p></li>
+<li><p><strong>played_move_proba</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – Probabilité Toby du coup joué (0 s’il est absent).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><cite>{condition: remplie}</cite> ; le coup mérite <cite>!!</cite> si toutes le
+sont.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="caissAI.bin.nags.en_prise">
 <span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">en_prise</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">board</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">square</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#en_prise"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.en_prise" title="Link to this definition"></a></dt>
 <dd><p>Indique si la pièce du camp au trait sur <cite>square</cite> est en prise.</p>
@@ -362,6 +386,27 @@ meilleure réponse et les réponses légales de <cite>probs</cite>.</p>
 </dd>
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.bin.nags.speculative_criteria">
+<span class="sig-prename descclassname"><span class="pre">caissAI.bin.nags.</span></span><span class="sig-name descname"><span class="pre">speculative_criteria</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">es_after_before_delta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">trap</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/bin/nags.html#speculative_criteria"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.bin.nags.speculative_criteria" title="Link to this definition"></a></dt>
+<dd><p>Conditions du <cite>!?</cite> (SPEC-003), chacune avec son verdict.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>es_after_before_delta</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></span>) – ES après le coup moins ES avant, pour le joueur.</p></li>
+<li><p><strong>trap</strong> (<span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#caissAI.bin.nags.Trap" title="caissAI.bin.nags.Trap"><code class="xref py py-class docutils literal notranslate"><span class="pre">Trap</span></code></a></span>) – Réponses adverses après le coup joué et après le meilleur coup.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><cite>{condition: remplie}</cite> ; le coup mérite <cite>!?</cite> si toutes le
+sont.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code>]</span></p>
 </dd>
 </dl>
 </dd></dl>

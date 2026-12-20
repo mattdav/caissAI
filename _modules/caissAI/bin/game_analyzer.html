@@ -1046,6 +1046,7 @@
     <span class="n">questions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Question</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">source_pgn</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">engine_cache</span><span class="p">:</span> <span class="n">EngineCache</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">facts_out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Game</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Iterate through a game from the last theoretical move to the end.</span>
 <span class="sd">    For each move, detect if it is a critical one.</span>
@@ -1085,6 +1086,10 @@
 <span class="sd">            variations, hashed for the cache key. Defaults to ``str(game)``.</span>
 <span class="sd">        engine_cache (EngineCache, optional): Disk cache of the Stockfish</span>
 <span class="sd">            evaluations (Toby&#39;s cache is held by ``toby``). None ignores it.</span>
+<span class="sd">        facts_out (list, optional): If given, receives one record per analysed</span>
+<span class="sd">            move (``node``, ``is_forced``, ``played_move_proba``, ``nag_dict``,</span>
+<span class="sd">            ``brilliance``, ``trap``, ``best_move_variation``), for the</span>
+<span class="sd">            evaluation bench. The annotated game is not modified.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        Game: The annotated game.</span>
@@ -1135,6 +1140,20 @@
         <span class="p">),</span>
         <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="p">)</span>
+    <span class="k">if</span> <span class="n">facts_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="s2">&quot;node&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;is_forced&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;played_move_proba&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;nag_dict&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;brilliance&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;trap&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;best_move_variation&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+        <span class="n">facts_out</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span>
+            <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">key</span><span class="p">):</span> <span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+            <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">df_game_to_comment</span><span class="p">[</span><span class="n">columns</span><span class="p">]</span><span class="o">.</span><span class="n">to_dict</span><span class="p">(</span><span class="s2">&quot;records&quot;</span><span class="p">)</span>
+        <span class="p">)</span>
     <span class="n">dossiers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">if</span> <span class="n">moments_out</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="p">(</span><span class="n">deep</span> <span class="ow">and</span> <span class="n">cached</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
         <span class="k">with</span> <span class="n">timer</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="s2">&quot;build_moments&quot;</span><span class="p">):</span>

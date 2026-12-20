@@ -1,0 +1,273 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.banc.comparaison module &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="caissAI.banc.rapport module" href="caissAI.banc.rapport.html" />
+    <link rel="prev" title="caissAI.banc package" href="caissAI.banc.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">caissAI</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="caissAI.html">caissAI package</a><ul class="current">
+<li class="toctree-l3 current"><a class="reference internal" href="caissAI.html#subpackages">Subpackages</a><ul class="current">
+<li class="toctree-l4 current"><a class="reference internal" href="caissAI.banc.html">caissAI.banc package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.bin.html">caissAI.bin package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.config.html">caissAI.config package</a></li>
+<li class="toctree-l4"><a class="reference internal" href="caissAI.log.html">caissAI.log package</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="modules.html">caissAI</a></li>
+          <li class="breadcrumb-item"><a href="caissAI.html">caissAI package</a></li>
+          <li class="breadcrumb-item"><a href="caissAI.banc.html">caissAI.banc package</a></li>
+      <li class="breadcrumb-item active">caissAI.banc.comparaison module</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/caissAI.banc.comparaison.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-caissAI.banc.comparaison">
+<span id="caissai-banc-comparaison-module"></span><h1>caissAI.banc.comparaison module<a class="headerlink" href="#module-caissAI.banc.comparaison" title="Link to this heading"></a></h1>
+<p>Comparaison des NAGs de coup de caissAI à ceux d’un annotateur (CAI-012).</p>
+<p>Fonctions pures : parties et faits en entrée, enregistrements JSON en sortie.
+Seule la ligne principale compte, et seuls les coups joués après la sortie de
+théorie ; aucun commentaire de l’annotateur n’est lu ni gardé.</p>
+<dl class="py data">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.POSITIFS">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">POSITIFS</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(3,</span> <span class="pre">1,</span> <span class="pre">5)</span></span><a class="headerlink" href="#caissAI.banc.comparaison.POSITIFS" title="Link to this definition"></a></dt>
+<dd><p>NAGs positifs, listés dans <cite>ecarts.md</cite>.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.SYMBOLES">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">SYMBOLES</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">int</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{1:</span> <span class="pre">'!',</span> <span class="pre">2:</span> <span class="pre">'?',</span> <span class="pre">3:</span> <span class="pre">'!!',</span> <span class="pre">4:</span> <span class="pre">'??',</span> <span class="pre">5:</span> <span class="pre">'!?',</span> <span class="pre">6:</span> <span class="pre">'?!'}</span></span><a class="headerlink" href="#caissAI.banc.comparaison.SYMBOLES" title="Link to this definition"></a></dt>
+<dd><p>NAGs de coup (<cite>$1</cite> à <cite>$6</cite>) comparés, du plus positif au plus négatif.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.apply_default_elo">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">apply_default_elo</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">elo_default</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#apply_default_elo"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.apply_default_elo" title="Link to this definition"></a></dt>
+<dd><p>Pose <cite>elo_default</cite> sur les en-têtes Elo absents ou illisibles.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie à préparer (modifiée).</p></li>
+<li><p><strong>elo_default</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Elo de repli pour Toby.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Les en-têtes remplacés (<cite>WhiteElo</cite>, <cite>BlackElo</cite>), vide si les deux étaient lus.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">g</span> <span class="o">=</span> <span class="n">Game</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">g</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;WhiteElo&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;2700&quot;</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">apply_default_elo</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="mi">2500</span><span class="p">),</span> <span class="n">g</span><span class="o">.</span><span class="n">headers</span><span class="p">[</span><span class="s2">&quot;BlackElo&quot;</span><span class="p">]</span>
+<span class="go">([&#39;BlackElo&#39;], &#39;2500&#39;)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.author_nags">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">author_nags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#author_nags"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.author_nags" title="Link to this definition"></a></dt>
+<dd><p>NAGs de coup posés par l’annotateur sur la ligne principale.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie de référence, variantes comprises (elles sont ignorées).</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>NAG}` ; le demi-coup 1 est le premier coup des blancs.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.compare_moves">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">compare_moves</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">author</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">facts</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theory</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#compare_moves"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.compare_moves" title="Link to this definition"></a></dt>
+<dd><p>Un enregistrement par coup comparé : NAG de l’auteur et de caissAI.</p>
+<p>Les coups jusqu’à la sortie de théorie ne sont pas comparés, quel que soit
+leur NAG chez l’auteur.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>game_id</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></span>) – Identifiant de la partie.</p></li>
+<li><p><strong>author</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – NAGs de l’annotateur (voir <cite>author_nags</cite>).</p></li>
+<li><p><strong>facts</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span>) – Enregistrements de <cite>process_game(facts_out=…)</cite>.</p></li>
+<li><p><strong>theory</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span>) – Dernier demi-coup de théorie (voir <cite>theory_ply</cite>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Les enregistrements JSON, dans l’ordre de la partie.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.move_nag">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">move_nag</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">nags</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#move_nag"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.move_nag" title="Link to this definition"></a></dt>
+<dd><p>NAG de coup (<cite>$1</cite> à <cite>$6</cite>) d’un ensemble de NAGs, ignorant les autres.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>nags</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">set</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>] | <code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]</span>) – NAGs portés par un coup.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code> | <code class="xref py py-obj docutils literal notranslate"><span class="pre">None</span></code></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Le plus petit NAG de coup, ou None s’il n’y en a pas.</p>
+</dd>
+</dl>
+<p class="rubric">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">move_nag</span><span class="p">({</span><span class="mi">14</span><span class="p">,</span> <span class="mi">3</span><span class="p">})</span>
+<span class="go">3</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">move_nag</span><span class="p">([</span><span class="mi">8</span><span class="p">,</span> <span class="mi">10</span><span class="p">])</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.tally">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">tally</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">records</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#tally"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.tally" title="Link to this definition"></a></dt>
+<dd><p>Comptes par NAG : annotés par l’auteur, trouvés, manqués, inventés.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>records</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-data docutils literal notranslate"><span class="pre">Any</span></code>]]</span>) – Enregistrements de <cite>compare_moves</cite>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>{annotes, trouves, manques, inventes}}` pour les six NAGs.
+Un coup manqué est un NAG de l’auteur absent ou différent chez caissAI ;
+un coup inventé porte un NAG chez caissAI et aucun chez l’auteur.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code>[<code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="caissAI.banc.comparaison.theory_ply">
+<span class="sig-prename descclassname"><span class="pre">caissAI.banc.comparaison.</span></span><span class="sig-name descname"><span class="pre">theory_ply</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">game</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config_path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/caissAI/banc/comparaison.html#theory_ply"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#caissAI.banc.comparaison.theory_ply" title="Link to this definition"></a></dt>
+<dd><p>Dernier demi-coup de théorie, selon la détection d’ouverture de caissAI.</p>
+<p>La partie n’est pas modifiée. Les coups d’un demi-coup supérieur sont ceux
+que <cite>process_game</cite> analyse.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>game</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Game</span></code></span>) – Partie de référence.</p></li>
+<li><p><strong>config_path</strong> (<span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></span>) – Dossier <cite>config/</cite> de caissAI (base ECO).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>aucune).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="caissAI.banc.html" class="btn btn-neutral float-left" title="caissAI.banc package" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="caissAI.banc.rapport.html" class="btn btn-neutral float-right" title="caissAI.banc.rapport module" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

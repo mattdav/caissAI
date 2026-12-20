@@ -1,0 +1,7 @@
+caissAI.banc.rapport module
+===========================
+
+.. automodule:: caissAI.banc.rapport
+   :members:
+   :show-inheritance:
+   :undoc-members:

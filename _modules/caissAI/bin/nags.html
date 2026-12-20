@@ -241,6 +241,29 @@
 
 
 
+<div class="viewcode-block" id="speculative_criteria">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.speculative_criteria">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">speculative_criteria</span><span class="p">(</span><span class="n">es_after_before_delta</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">trap</span><span class="p">:</span> <span class="n">Trap</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Conditions du `!?` (SPEC-003), chacune avec son verdict.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        es_after_before_delta: ES après le coup moins ES avant, pour le joueur.</span>
+<span class="sd">        trap: Réponses adverses après le coup joué et après le meilleur coup.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict[str, bool]: `{condition: remplie}` ; le coup mérite `!?` si toutes le</span>
+<span class="sd">        sont.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;pas_une_erreur&quot;</span><span class="p">:</span> <span class="n">es_after_before_delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">SPECULATIVE_LOSS_MAX</span> <span class="o">-</span> <span class="n">_EPSILON</span><span class="p">,</span>
+        <span class="s2">&quot;seuils_p_err&quot;</span><span class="p">:</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">),</span>
+        <span class="s2">&quot;piege_vient_du_coup&quot;</span><span class="p">:</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span> <span class="o">-</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">best</span><span class="p">)</span>
+        <span class="o">&gt;=</span> <span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
 <div class="viewcode-block" id="is_speculative">
 <a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.is_speculative">[docs]</a>
 <span class="nd">@beartype</span>
@@ -254,12 +277,44 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        bool: True si le coup mérite `!?`.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="p">(</span>
-        <span class="n">es_after_before_delta</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="n">SPECULATIVE_LOSS_MAX</span> <span class="o">-</span> <span class="n">_EPSILON</span>
-        <span class="ow">and</span> <span class="n">passes_p_err_thresholds</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span>
-        <span class="ow">and</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">played</span><span class="p">)</span> <span class="o">-</span> <span class="n">p_err</span><span class="p">(</span><span class="n">trap</span><span class="o">.</span><span class="n">best</span><span class="p">)</span>
-        <span class="o">&gt;=</span> <span class="n">SPECULATIVE_P_ERR_DELTA_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
-    <span class="p">)</span></div>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">speculative_criteria</span><span class="p">(</span><span class="n">es_after_before_delta</span><span class="p">,</span> <span class="n">trap</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">())</span></div>
+
+
+
+<div class="viewcode-block" id="brilliant_criteria">
+<a class="viewcode-back" href="../../../api/caissAI.bin.nags.html#caissAI.bin.nags.brilliant_criteria">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">brilliant_criteria</span><span class="p">(</span>
+    <span class="n">es_before_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">es_after_move</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">brilliance</span><span class="p">:</span> <span class="n">Brilliance</span><span class="p">,</span>
+    <span class="n">played_move_proba</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Conditions du `!!` (SPEC-003), chacune avec son verdict.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        es_before_move: ES du meilleur coup avant le coup, pour le joueur.</span>
+<span class="sd">        es_after_move: ES après le coup joué, pour le joueur.</span>
+<span class="sd">        brilliance: Faits Stockfish du coup.</span>
+<span class="sd">        played_move_proba: Probabilité Toby du coup joué (0 s&#39;il est absent).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        dict[str, bool]: `{condition: remplie}` ; le coup mérite `!!` si toutes le</span>
+<span class="sd">        sont.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;proche_du_meilleur&quot;</span><span class="p">:</span> <span class="n">es_before_move</span> <span class="o">-</span> <span class="n">es_after_move</span>
+        <span class="o">&lt;=</span> <span class="n">BRILLIANT_BEST_TOLERANCE</span> <span class="o">+</span> <span class="n">_EPSILON</span><span class="p">,</span>
+        <span class="s2">&quot;coup_quasi_unique&quot;</span><span class="p">:</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_best</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+        <span class="o">&gt;=</span> <span class="n">BRILLIANT_UNIQUE_GAP_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span><span class="p">,</span>
+        <span class="s2">&quot;resultat&quot;</span><span class="p">:</span> <span class="n">es_after_move</span> <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESULT_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
+        <span class="ow">or</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
+        <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESCUE_GAIN_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span><span class="p">,</span>
+        <span class="s2">&quot;difficile&quot;</span><span class="p">:</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_sacrifice</span>
+        <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_quiet</span>
+        <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">found_late</span><span class="p">,</span>
+        <span class="s2">&quot;improbable&quot;</span><span class="p">:</span> <span class="n">played_move_proba</span> <span class="o">&lt;=</span> <span class="n">BRILLIANT_HUMAN_PROBA_MAX</span> <span class="o">+</span> <span class="n">_EPSILON</span><span class="p">,</span>
+    <span class="p">}</span></div>
 
 
 
@@ -283,17 +338,11 @@
 <span class="sd">    Returns:</span>
 <span class="sd">        bool: True si le coup mérite `!!`.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">near_best</span> <span class="o">=</span> <span class="n">es_before_move</span> <span class="o">-</span> <span class="n">es_after_move</span> <span class="o">&lt;=</span> <span class="n">BRILLIANT_BEST_TOLERANCE</span> <span class="o">+</span> <span class="n">_EPSILON</span>
-    <span class="n">gap</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_best</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
-    <span class="n">unique</span> <span class="o">=</span> <span class="n">gap</span> <span class="o">&gt;=</span> <span class="n">BRILLIANT_UNIQUE_GAP_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
-    <span class="n">result</span> <span class="o">=</span> <span class="p">(</span>
-        <span class="n">es_after_move</span> <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESULT_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
-        <span class="ow">or</span> <span class="n">es_after_move</span> <span class="o">-</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">es_alternative</span>
-        <span class="o">&gt;=</span> <span class="n">BRILLIANT_RESCUE_GAIN_MIN</span> <span class="o">-</span> <span class="n">_EPSILON</span>
-    <span class="p">)</span>
-    <span class="n">difficult</span> <span class="o">=</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_sacrifice</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">is_quiet</span> <span class="ow">or</span> <span class="n">brilliance</span><span class="o">.</span><span class="n">found_late</span>
-    <span class="n">improbable</span> <span class="o">=</span> <span class="n">played_move_proba</span> <span class="o">&lt;=</span> <span class="n">BRILLIANT_HUMAN_PROBA_MAX</span> <span class="o">+</span> <span class="n">_EPSILON</span>
-    <span class="k">return</span> <span class="n">near_best</span> <span class="ow">and</span> <span class="n">unique</span> <span class="ow">and</span> <span class="n">result</span> <span class="ow">and</span> <span class="n">difficult</span> <span class="ow">and</span> <span class="n">improbable</span></div>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span>
+        <span class="n">brilliant_criteria</span><span class="p">(</span>
+            <span class="n">es_before_move</span><span class="p">,</span> <span class="n">es_after_move</span><span class="p">,</span> <span class="n">brilliance</span><span class="p">,</span> <span class="n">played_move_proba</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">)</span></div>
 
 
 

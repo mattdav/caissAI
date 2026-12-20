@@ -12,6 +12,7 @@ Subpackages
 .. toctree::
    :maxdepth: 4
 
+   caissAI.banc
    caissAI.bin
    caissAI.config
    caissAI.log

@@ -1,0 +1,7 @@
+caissAI.banc.comparaison module
+===============================
+
+.. automodule:: caissAI.banc.comparaison
+   :members:
+   :show-inheritance:
+   :undoc-members:
