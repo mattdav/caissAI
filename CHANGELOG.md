@@ -22,6 +22,7 @@ Do not manually edit the generated sections.
 
 ### Feat
 
+- `caissAI-revue` : feuille de revue en aveugle des commentaires de caissAI face à ceux d'un annotateur, clé séparée et `scores.md` ; grille dans SPEC-003, protocole dans SPEC-005 (CAI-013). Aucun NAG ni commentaire produit modifié.
 - `caissAI-banc` : banc d'évaluation des NAGs contre des PGN annotés (accord par NAG, écarts, Elo par défaut, hors théorie) ; section « Axiomes des NAGs » dans SPEC-003 ; `data/` ignoré par git (SPEC-005, CAI-012). Aucun critère de NAG modifié.
 - NAGs recalés sur Toby 2.0 : `!!` exige une probabilité Toby du coup joué ≤ 0,10 (`BRILLIANT_HUMAN_PROBA_MAX`) et son commentaire la cite ; `!?` à `P_err` ≥ 0,10 et écart avec le meilleur coup ≥ 0,10 (0,40 et 0,25 avant), mesurés sur 1 200 positions (SPEC-004, CAI-010). Change les annotations produites.
 - cache disque des moteurs (`--no-engine-cache`), durées par étape et tokens LLM journalisés, Toby appelé après le meilleur coup seulement si le coup joué passe les seuils de `P_err`, `reply_es` limité aux réponses de Toby plus la meilleure réponse de Stockfish (SPEC-004, CAI-011). Change les annotations produites (à la marge).

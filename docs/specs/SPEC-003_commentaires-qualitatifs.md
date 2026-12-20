@@ -560,3 +560,20 @@ comportement actuel.
 - [ ] Le professeur juge au moins 3 commentaires sur 4 « utiles » sur 3 parties de
       novembre 2026 (évaluation humaine, à consigner dans `log.md`).
 - [ ] `uv run inv lint` passe ; couverture ≥ 60 %.
+
+## Grille de revue des commentaires (CAI-013)
+
+La qualité d'un commentaire se juge, elle ne se compte pas : Matthieu note en aveugle
+le commentaire d'un annotateur et celui de caissAI sur les mêmes coups
+(`caissAI-revue`, protocole dans SPEC-005). Chaque critère vaut 0, 1 ou 2.
+
+| Critère | 2 points si… |
+| --- | --- |
+| Idée | l'idée du coup est juste et dite en mots d'échecs |
+| Plan | le commentaire situe le coup dans le plan d'un camp ou de l'autre |
+| Alternative | il dit ce qu'il fallait faire, ou ce que le coup empêche |
+| Leçon | il en tire un principe réutilisable |
+| Sans récitation | il n'enchaîne pas de lignes sans les expliquer |
+
+Le total va de 0 à 10. La revue dit quoi changer dans la consigne du LLM ; elle ne la
+change pas.
