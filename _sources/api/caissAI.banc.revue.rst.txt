@@ -1,0 +1,7 @@
+caissAI.banc.revue module
+=========================
+
+.. automodule:: caissAI.banc.revue
+   :members:
+   :show-inheritance:
+   :undoc-members:

@@ -1,0 +1,556 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>caissAI.banc.revue &mdash; caissAI 0.1.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=01f34227"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            caissAI
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/modules.html">caissAI</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">caissAI</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">caissAI.banc.revue</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for caissAI.banc.revue</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Revue en aveugle des commentaires de caissAI face à ceux d&#39;un annotateur (CAI-013).</span>
+
+<span class="sd">`caissAI-revue` écrit `feuille.md` (deux commentaires anonymes A et B par moment, dans</span>
+<span class="sd">un ordre tiré au sort, et la grille à remplir) et `cle.json` (qui est A et B) ;</span>
+<span class="sd">`caissAI-revue --scores` lit la feuille remplie et écrit `scores.md`. Aucun appel LLM :</span>
+<span class="sd">le PGN de caissAI est produit à part. La feuille et la clé restent hors dépôt.</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">beartype</span><span class="w"> </span><span class="kn">import</span> <span class="n">beartype</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">chess.pgn</span><span class="w"> </span><span class="kn">import</span> <span class="n">Game</span><span class="p">,</span> <span class="n">GameNode</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">caissAI.bin.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_folder_path</span><span class="p">,</span> <span class="n">read_games_from_file</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.__main__</span><span class="w"> </span><span class="kn">import</span> <span class="n">reference_games</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.comparaison</span><span class="w"> </span><span class="kn">import</span> <span class="n">_notation</span><span class="p">,</span> <span class="n">move_nag</span><span class="p">,</span> <span class="n">theory_ply</span>
+
+<span class="c1">#: Critères de la grille, notés 0, 1 ou 2 (SPEC-003, CAI-013).</span>
+<span class="n">CRITERES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;Idée&quot;</span><span class="p">,</span> <span class="s2">&quot;Plan&quot;</span><span class="p">,</span> <span class="s2">&quot;Alternative&quot;</span><span class="p">,</span> <span class="s2">&quot;Leçon&quot;</span><span class="p">,</span> <span class="s2">&quot;Sans récitation&quot;</span><span class="p">)</span>
+<span class="n">MOMENTS_DEFAUT</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">12</span>
+<span class="n">_SOURCES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;annotateur&quot;</span><span class="p">,</span> <span class="s2">&quot;caissai&quot;</span><span class="p">)</span>
+<span class="n">_COMMANDES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\[%[^\]]*\]|\$\d+&quot;</span><span class="p">)</span>
+<span class="c1"># Symbole de NAG collé à un coup (`Nf3!?`) : la ponctuation d&#39;une phrase reste.</span>
+<span class="n">_SYMBOLE_COUP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">&quot;(?&lt;=[a-h1-8NBRQKO+#=])(?:!!|\?\?|!\?|\?!|!|\?)(?=\s|$|[.,;:)])&quot;</span>
+<span class="p">)</span>
+<span class="n">_MOTEUR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">&quot;ca[iï]ss\s?ai|stockfish|toby|maia|moteur|engine|fritz|komodo|leela|lc0|houdini&quot;</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_SEPARATEUR</span> <span class="o">=</span> <span class="s2">&quot; — &quot;</span>
+<span class="n">_MOMENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^## Moment (\d+)\s*$&quot;</span><span class="p">)</span>
+<span class="n">_COTE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^### Commentaire ([AB])\s*$&quot;</span><span class="p">)</span>
+<span class="n">_NOTE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;^- (&quot;</span> <span class="o">+</span> <span class="s2">&quot;|&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">CRITERES</span><span class="p">)</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">&quot;) :[ \t]*(\S*)\s*$&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="clean_comment">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.clean_comment">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">clean_comment</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Commentaire sur une ligne, sans commande PGN ni symbole de NAG collé à un coup.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        text: Commentaire brut d&#39;un nœud.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le texte nettoyé, vide s&#39;il ne reste rien.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; clean_comment(&quot;[%eval 0.3] Après Nf3!?  le plan\\nest clair. $1&quot;)</span>
+<span class="sd">        &#39;Après Nf3 le plan est clair.&#39;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">_SYMBOLE_COUP</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">_COMMANDES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">text</span><span class="p">))</span>
+    <span class="k">return</span> <span class="s2">&quot; &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span></div>
+
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_game_key</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Identité d&#39;une partie d&#39;un PGN à l&#39;autre : ses en-têtes de rencontre.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">game</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s2">&quot;?&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;Event&quot;</span><span class="p">,</span> <span class="s2">&quot;White&quot;</span><span class="p">,</span> <span class="s2">&quot;Black&quot;</span><span class="p">,</span> <span class="s2">&quot;Date&quot;</span><span class="p">,</span> <span class="s2">&quot;Round&quot;</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_caissai_comment</span><span class="p">(</span><span class="n">own</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reference</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Commentaire de caissAI seul : retire celui de l&#39;annotateur s&#39;il le précède.&quot;&quot;&quot;</span>
+    <span class="n">own</span><span class="p">,</span> <span class="n">reference</span> <span class="o">=</span> <span class="n">own</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">reference</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">reference</span> <span class="ow">and</span> <span class="n">own</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">reference</span> <span class="o">+</span> <span class="n">_SEPARATEUR</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">own</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">_SEPARATEUR</span><span class="p">)</span> <span class="p">:]</span>
+    <span class="k">return</span> <span class="n">own</span>
+
+
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_nodes</span><span class="p">(</span><span class="n">game</span><span class="p">:</span> <span class="n">Game</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">GameNode</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Nœuds de la ligne principale par demi-coup.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">node</span><span class="o">.</span><span class="n">ply</span><span class="p">():</span> <span class="n">node</span> <span class="k">for</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">game</span><span class="o">.</span><span class="n">mainline</span><span class="p">()}</span>
+
+
+<div class="viewcode-block" id="common_moments">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.common_moments">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">common_moments</span><span class="p">(</span>
+    <span class="n">game_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reference</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span> <span class="n">caissai</span><span class="p">:</span> <span class="n">Game</span><span class="p">,</span> <span class="n">theory</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coups de la ligne principale, hors théorie, commentés des deux côtés.</span>
+
+<span class="sd">    Un moment dont un commentaire cite un moteur, caissAI ou l&#39;annotateur est écarté :</span>
+<span class="sd">    il trahirait sa provenance. Les variantes ne comptent pas.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        game_id: Identifiant de la partie.</span>
+<span class="sd">        reference: Partie de l&#39;annotateur.</span>
+<span class="sd">        caissai: Même partie, produite par caissAI.</span>
+<span class="sd">        theory: Dernier demi-coup de théorie (voir `theory_ply`).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Un dictionnaire par moment : `partie`, `demi_coup`, `coup`, `fen`, `nag`</span>
+<span class="sd">        (un NAG de coup chez l&#39;un ou l&#39;autre), `annotateur`, `caissai`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">annotator</span> <span class="o">=</span> <span class="n">reference</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;Annotator&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="n">forbidden</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">annotator</span><span class="p">),</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">annotator</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">theirs</span> <span class="o">=</span> <span class="n">_nodes</span><span class="p">(</span><span class="n">caissai</span><span class="p">)</span>
+    <span class="n">moments</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ply</span><span class="p">,</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">_nodes</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">theirs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ply</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">ply</span> <span class="o">&lt;=</span> <span class="n">theory</span>
+            <span class="ow">or</span> <span class="n">other</span> <span class="ow">is</span> <span class="kc">None</span>
+            <span class="ow">or</span> <span class="n">other</span><span class="o">.</span><span class="n">move</span> <span class="o">!=</span> <span class="n">node</span><span class="o">.</span><span class="n">move</span>
+            <span class="ow">or</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">texts</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">&quot;annotateur&quot;</span><span class="p">:</span> <span class="n">clean_comment</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">comment</span><span class="p">),</span>
+            <span class="s2">&quot;caissai&quot;</span><span class="p">:</span> <span class="n">clean_comment</span><span class="p">(</span><span class="n">_caissai_comment</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">comment</span><span class="p">,</span> <span class="n">node</span><span class="o">.</span><span class="n">comment</span><span class="p">)),</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">texts</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span>
+            <span class="n">_MOTEUR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="n">forbidden</span> <span class="ow">and</span> <span class="n">forbidden</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">texts</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">moments</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;partie&quot;</span><span class="p">:</span> <span class="n">game_id</span><span class="p">,</span>
+                <span class="s2">&quot;demi_coup&quot;</span><span class="p">:</span> <span class="n">ply</span><span class="p">,</span>
+                <span class="s2">&quot;coup&quot;</span><span class="p">:</span> <span class="n">_notation</span><span class="p">(</span><span class="n">node</span><span class="p">),</span>
+                <span class="s2">&quot;fen&quot;</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">board</span><span class="p">()</span><span class="o">.</span><span class="n">fen</span><span class="p">(),</span>
+                <span class="s2">&quot;nag&quot;</span><span class="p">:</span> <span class="n">move_nag</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">nags</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="ow">or</span> <span class="n">move_nag</span><span class="p">(</span><span class="n">other</span><span class="o">.</span><span class="n">nags</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+                <span class="o">**</span><span class="n">texts</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">moments</span></div>
+
+
+
+<div class="viewcode-block" id="select_moments">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.select_moments">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">select_moments</span><span class="p">(</span>
+    <span class="n">per_game</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]],</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Au plus `limit` moments, un par partie à tour de rôle, NAGs d&#39;abord.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        per_game: Moments communs de chaque partie.</span>
+<span class="sd">        limit: Nombre maximal de moments.</span>
+<span class="sd">        rng: Tirage des moments à égalité.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Les moments retenus, dans l&#39;ordre des parties puis des coups.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">queues</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">moments</span> <span class="ow">in</span> <span class="n">per_game</span><span class="p">:</span>
+        <span class="n">shuffled</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">sample</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">moments</span><span class="p">))</span>
+        <span class="n">queues</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">shuffled</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="ow">not</span> <span class="n">m</span><span class="p">[</span><span class="s2">&quot;nag&quot;</span><span class="p">]))</span>
+    <span class="n">chosen</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">chosen</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">limit</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">queues</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">queue</span> <span class="ow">in</span> <span class="n">queues</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">queue</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">chosen</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">limit</span><span class="p">:</span>
+                <span class="n">chosen</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">queue</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">m</span><span class="p">):</span> <span class="n">rank</span> <span class="k">for</span> <span class="n">rank</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">m</span> <span class="k">for</span> <span class="n">ms</span> <span class="ow">in</span> <span class="n">per_game</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">ms</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">chosen</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="n">order</span><span class="p">[</span><span class="nb">id</span><span class="p">(</span><span class="n">m</span><span class="p">)])</span></div>
+
+
+
+<div class="viewcode-block" id="render_sheet">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.render_sheet">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">render_sheet</span><span class="p">(</span><span class="n">moments</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">order</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Feuille de revue : position, commentaires A et B anonymes, grille vide.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        moments: Moments retenus.</span>
+<span class="sd">        order: Pour chaque moment, les sources de A et de B.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le texte de `feuille.md`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;# Revue en aveugle des commentaires&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;Pour chaque commentaire, noter chaque critère 0, 1 ou 2 après le deux-points.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="p">(</span><span class="n">moment</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="n">order</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="sa">f</span><span class="s2">&quot;## Moment </span><span class="si">{</span><span class="n">number</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Position : `</span><span class="si">{</span><span class="n">moment</span><span class="p">[</span><span class="s1">&#39;fen&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">`&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;Coup : </span><span class="si">{</span><span class="n">moment</span><span class="p">[</span><span class="s1">&#39;coup&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">side</span><span class="p">,</span> <span class="n">source</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="s2">&quot;AB&quot;</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;### Commentaire </span><span class="si">{</span><span class="n">side</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;&gt; </span><span class="si">{</span><span class="n">moment</span><span class="p">[</span><span class="n">source</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">]</span>
+            <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">&quot;- </span><span class="si">{</span><span class="n">criterion</span><span class="si">}</span><span class="s2"> : &quot;</span> <span class="k">for</span> <span class="n">criterion</span> <span class="ow">in</span> <span class="n">CRITERES</span><span class="p">]</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="build_review">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.build_review">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_review</span><span class="p">(</span>
+    <span class="n">reference</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">caissai</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">output</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Écrit `feuille.md` et `cle.json` dans `output`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        reference: PGN de l&#39;annotateur.</span>
+<span class="sd">        caissai: PGN produit par caissAI sur les mêmes parties.</span>
+<span class="sd">        output: Dossier de sortie (hors dépôt).</span>
+<span class="sd">        limit: Nombre maximal de moments.</span>
+<span class="sd">        seed: Graine du tirage ; tirée au hasard si None.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le nombre de moments de la feuille.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">seed</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">SystemRandom</span><span class="p">()</span><span class="o">.</span><span class="n">randrange</span><span class="p">(</span><span class="mi">2</span><span class="o">**</span><span class="mi">32</span><span class="p">)</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seed</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">Random</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">config_path</span> <span class="o">=</span> <span class="n">get_folder_path</span><span class="p">(</span><span class="s2">&quot;config&quot;</span><span class="p">)</span>
+    <span class="n">theirs</span> <span class="o">=</span> <span class="p">{</span><span class="n">_game_key</span><span class="p">(</span><span class="n">g</span><span class="p">):</span> <span class="n">g</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">read_games_from_file</span><span class="p">(</span><span class="n">caissai</span><span class="p">)}</span>
+    <span class="n">per_game</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">game_id</span><span class="p">,</span> <span class="n">game</span> <span class="ow">in</span> <span class="n">reference_games</span><span class="p">(</span><span class="n">reference</span><span class="p">):</span>
+        <span class="n">other</span> <span class="o">=</span> <span class="n">theirs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_game_key</span><span class="p">(</span><span class="n">game</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">other</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">per_game</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">common_moments</span><span class="p">(</span><span class="n">game_id</span><span class="p">,</span> <span class="n">game</span><span class="p">,</span> <span class="n">other</span><span class="p">,</span> <span class="n">theory_ply</span><span class="p">(</span><span class="n">game</span><span class="p">,</span> <span class="n">config_path</span><span class="p">))</span>
+            <span class="p">)</span>
+    <span class="n">moments</span> <span class="o">=</span> <span class="n">select_moments</span><span class="p">(</span><span class="n">per_game</span><span class="p">,</span> <span class="n">limit</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">_SOURCES</span> <span class="k">if</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">0.5</span> <span class="k">else</span> <span class="p">(</span><span class="n">_SOURCES</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">_SOURCES</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">moments</span>
+    <span class="p">]</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;graine&quot;</span><span class="p">:</span> <span class="n">seed</span><span class="p">,</span>
+        <span class="s2">&quot;moments&quot;</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;moment&quot;</span><span class="p">:</span> <span class="n">number</span><span class="p">,</span>
+                <span class="s2">&quot;partie&quot;</span><span class="p">:</span> <span class="n">moment</span><span class="p">[</span><span class="s2">&quot;partie&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;demi_coup&quot;</span><span class="p">:</span> <span class="n">moment</span><span class="p">[</span><span class="s2">&quot;demi_coup&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;A&quot;</span><span class="p">:</span> <span class="n">sources</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                <span class="s2">&quot;B&quot;</span><span class="p">:</span> <span class="n">sources</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+            <span class="p">}</span>
+            <span class="k">for</span> <span class="n">number</span><span class="p">,</span> <span class="p">(</span><span class="n">moment</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span>
+                <span class="nb">zip</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="n">order</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="mi">1</span>
+            <span class="p">)</span>
+        <span class="p">],</span>
+    <span class="p">}</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="p">(</span><span class="n">output</span> <span class="o">/</span> <span class="s2">&quot;feuille.md&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">render_sheet</span><span class="p">(</span><span class="n">moments</span><span class="p">,</span> <span class="n">order</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
+    <span class="p">(</span><span class="n">output</span> <span class="o">/</span> <span class="s2">&quot;cle.json&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+        <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">moments</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="read_sheet">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.read_sheet">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_sheet</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Notes d&#39;une feuille remplie, par moment et par commentaire (A ou B).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        text: Contenu de `feuille.md`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        `{moment: {&quot;A&quot;: [note ou None par critère], &quot;B&quot;: [...]}}` ; None : critère vide.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Une note n&#39;est pas 0, 1 ou 2.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">sheet</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">moment</span><span class="p">,</span> <span class="n">side</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">_MOMENT</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">moment</span><span class="p">,</span> <span class="n">side</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span> <span class="s2">&quot;&quot;</span>
+            <span class="n">sheet</span><span class="p">[</span><span class="n">moment</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;A&quot;</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">&quot;B&quot;</span><span class="p">:</span> <span class="p">[]}</span>
+        <span class="k">elif</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">_COTE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+            <span class="n">side</span> <span class="o">=</span> <span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="p">(</span><span class="n">match</span> <span class="o">:=</span> <span class="n">_NOTE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">))</span> <span class="ow">and</span> <span class="n">moment</span> <span class="ow">and</span> <span class="n">side</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">match</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="s2">&quot;0&quot;</span><span class="p">,</span> <span class="s2">&quot;1&quot;</span><span class="p">,</span> <span class="s2">&quot;2&quot;</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;Moment </span><span class="si">{</span><span class="n">moment</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">side</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> : &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;note « </span><span class="si">{</span><span class="n">match</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2"> » invalide.&quot;</span>
+                <span class="p">)</span>
+            <span class="n">sheet</span><span class="p">[</span><span class="n">moment</span><span class="p">][</span><span class="n">side</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="k">if</span> <span class="n">match</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sheet</span></div>
+
+
+
+<div class="viewcode-block" id="compute_scores">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.compute_scores">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_scores</span><span class="p">(</span>
+    <span class="n">sheet</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]],</span> <span class="n">key</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Moyennes par critère et total, annotateur contre caissAI.</span>
+
+<span class="sd">    Un moment compte si les dix notes (A et B) sont remplies.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        sheet: Notes lues par `read_sheet`.</span>
+<span class="sd">        key: Contenu de `cle.json`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        `moments` (comptés), `ignores`, `moyennes` (`{source: {critère: moyenne,</span>
+<span class="sd">        &quot;Total&quot;: moyenne}}`) et `caissai_au_moins_aussi_bon`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">totals</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">source</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">_SOURCES</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">key</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">]:</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">sheet</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">&quot;moment&quot;</span><span class="p">],</span> <span class="p">{})</span>
+        <span class="n">notes</span> <span class="o">=</span> <span class="p">{</span><span class="n">entry</span><span class="p">[</span><span class="n">side</span><span class="p">]:</span> <span class="n">rows</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">side</span><span class="p">,</span> <span class="p">[])</span> <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="s2">&quot;AB&quot;</span><span class="p">}</span>
+        <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">CRITERES</span><span class="p">)</span> <span class="ow">and</span> <span class="kc">None</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">notes</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+            <span class="k">for</span> <span class="n">source</span><span class="p">,</span> <span class="n">values</span> <span class="ow">in</span> <span class="n">notes</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="n">totals</span><span class="p">[</span><span class="n">source</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">v</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">values</span> <span class="k">if</span> <span class="n">v</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">])</span>
+    <span class="n">counted</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">totals</span><span class="p">[</span><span class="n">_SOURCES</span><span class="p">[</span><span class="mi">0</span><span class="p">]])</span>
+    <span class="n">means</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="n">source</span><span class="p">:</span> <span class="p">{</span>
+            <span class="o">**</span><span class="p">{</span>
+                <span class="n">criterion</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span> <span class="o">/</span> <span class="n">counted</span>
+                <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">criterion</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">CRITERES</span><span class="p">)</span>
+            <span class="p">},</span>
+            <span class="s2">&quot;Total&quot;</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">)</span> <span class="o">/</span> <span class="n">counted</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">source</span><span class="p">,</span> <span class="n">rows</span> <span class="ow">in</span> <span class="n">totals</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">counted</span>
+    <span class="p">}</span>
+    <span class="n">as_good</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+        <span class="nb">sum</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">totals</span><span class="p">[</span><span class="s2">&quot;annotateur&quot;</span><span class="p">],</span> <span class="n">totals</span><span class="p">[</span><span class="s2">&quot;caissai&quot;</span><span class="p">],</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;moments&quot;</span><span class="p">:</span> <span class="n">counted</span><span class="p">,</span>
+        <span class="s2">&quot;ignores&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">key</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">])</span> <span class="o">-</span> <span class="n">counted</span><span class="p">,</span>
+        <span class="s2">&quot;moyennes&quot;</span><span class="p">:</span> <span class="n">means</span><span class="p">,</span>
+        <span class="s2">&quot;caissai_au_moins_aussi_bon&quot;</span><span class="p">:</span> <span class="n">as_good</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="render_scores">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.render_scores">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">render_scores</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;`scores.md` : moyennes et nombre de moments où caissAI égale l&#39;annotateur.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        scores: Résultat de `compute_scores`.</span>
+<span class="sd">        seed: Graine de la feuille.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le texte de `scores.md`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s2">&quot;# Scores de la revue en aveugle&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">&quot;Graine : </span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">. Moments comptés : </span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;moments&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;(ignorés, notes manquantes : </span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;ignores&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">).&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;&quot;</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="n">scores</span><span class="p">[</span><span class="s2">&quot;moments&quot;</span><span class="p">]:</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">&quot;| Critère | Annotateur | caissAI |&quot;</span><span class="p">,</span> <span class="s2">&quot;| --- | ---: | ---: |&quot;</span><span class="p">]</span>
+        <span class="n">means</span> <span class="o">=</span> <span class="n">scores</span><span class="p">[</span><span class="s2">&quot;moyennes&quot;</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">criterion</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">CRITERES</span><span class="p">,</span> <span class="s2">&quot;Total&quot;</span><span class="p">):</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;| </span><span class="si">{</span><span class="n">criterion</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">means</span><span class="p">[</span><span class="s1">&#39;annotateur&#39;</span><span class="p">][</span><span class="n">criterion</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;| </span><span class="si">{</span><span class="n">means</span><span class="p">[</span><span class="s1">&#39;caissai&#39;</span><span class="p">][</span><span class="n">criterion</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> |&quot;</span>
+            <span class="p">)</span>
+        <span class="n">lines</span> <span class="o">+=</span> <span class="p">[</span>
+            <span class="s2">&quot;&quot;</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;caissAI est jugé au moins aussi bon (total) sur &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;caissai_au_moins_aussi_bon&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> moments sur </span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;moments&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">.&quot;</span><span class="p">,</span>
+        <span class="p">]</span>
+    <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="score_review">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.score_review">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">score_review</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lit `feuille.md` et `cle.json` de `folder` et écrit `scores.md`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        folder: Dossier de `build_review`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Le résultat de `compute_scores`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">key</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">((</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">&quot;cle.json&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+    <span class="n">sheet</span> <span class="o">=</span> <span class="n">read_sheet</span><span class="p">((</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">&quot;feuille.md&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">compute_scores</span><span class="p">(</span><span class="n">sheet</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
+    <span class="p">(</span><span class="n">folder</span> <span class="o">/</span> <span class="s2">&quot;scores.md&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span>
+        <span class="n">render_scores</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">key</span><span class="p">[</span><span class="s2">&quot;graine&quot;</span><span class="p">]),</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">scores</span></div>
+
+
+
+<div class="viewcode-block" id="main">
+<a class="viewcode-back" href="../../../api/caissAI.banc.revue.html#caissAI.banc.revue.main">[docs]</a>
+<span class="nd">@beartype</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Point d&#39;entrée de `caissAI-revue`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        argv: Arguments de la ligne de commande (défaut : `sys.argv`).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span>
+        <span class="n">prog</span><span class="o">=</span><span class="s2">&quot;caissAI-revue&quot;</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">&quot;Feuille de revue en aveugle des commentaires, et ses scores.&quot;</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">&quot;--reference&quot;</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;PGN de l&#39;annotateur.&quot;</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">&quot;--caissai&quot;</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;PGN produit par caissAI.&quot;</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">&quot;--sortie&quot;</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Dossier de sortie (feuille.md, cle.json).&quot;</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span><span class="s2">&quot;--moments&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="n">MOMENTS_DEFAUT</span><span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">&quot;--graine&quot;</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Graine du tirage (défaut : aléatoire).&quot;</span>
+    <span class="p">)</span>
+    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">&quot;--scores&quot;</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">&quot;Dossier d&#39;une feuille remplie : écrit scores.md.&quot;</span>
+    <span class="p">)</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">scores</span><span class="p">:</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">score_review</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">scores</span><span class="p">))</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">scores</span><span class="p">[</span><span class="s1">&#39;moments&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2"> moments comptés : scores.md écrit.&quot;</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">reference</span> <span class="ow">and</span> <span class="n">args</span><span class="o">.</span><span class="n">caissai</span> <span class="ow">and</span> <span class="n">args</span><span class="o">.</span><span class="n">sortie</span><span class="p">):</span>
+        <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">&quot;--reference, --caissai et --sortie sont requis (ou --scores).&quot;</span><span class="p">)</span>
+    <span class="n">count</span> <span class="o">=</span> <span class="n">build_review</span><span class="p">(</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">reference</span><span class="p">),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">caissai</span><span class="p">),</span>
+        <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">sortie</span><span class="p">),</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">moments</span><span class="p">,</span>
+        <span class="n">args</span><span class="o">.</span><span class="n">graine</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">count</span><span class="si">}</span><span class="s2"> moments : feuille.md et cle.json écrits.&quot;</span><span class="p">)</span></div>
+
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">&quot;__main__&quot;</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Matthieu Daviaud.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

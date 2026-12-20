@@ -14,3 +14,4 @@ Submodules
 
    caissAI.banc.comparaison
    caissAI.banc.rapport
+   caissAI.banc.revue
