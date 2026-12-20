@@ -25,6 +25,7 @@ dependencies = [
 
 [project.scripts]
 caissAI = "caissAI.__main__:main"
+caissAI-banc = "caissAI.banc.__main__:main"
 
 [project.optional-dependencies]
 docs = [

@@ -133,6 +133,16 @@ Par défaut, les parties annotées sont **écrites dans le fichier source** (mod
 | `--no-engine-cache` | Ne lit ni n'écrit le cache disque des moteurs (`<CAISSAI_DATA_DIR>/cache/engines/` : réponses de Toby et analyses de Stockfish, par position, réglages et version du moteur) |
 | `--workers N` | Workers CPU (défaut : moitié des CPUs) |
 
+### Banc d'évaluation (`caissAI-banc`)
+
+Compare les NAGs de caissAI à ceux d'un annotateur, sur la ligne principale et hors théorie d'ouverture (SPEC-005) :
+
+```bash
+uv run caissAI-banc --reference <PGN ou dossier> --sortie <dossier> [--elo-defaut 2500]
+```
+
+Écrit `accord.json`, `accord.md` (trouvés, manqués, inventés par NAG) et `ecarts.md` dans `--sortie`. Reprenable partie par partie. Les PGN de référence restent hors du dépôt (`data/` est ignoré par git).
+
 ---
 
 ## Exemple de sortie
