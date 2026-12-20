@@ -1,4 +1,4 @@
-"""Tests de la revue en aveugle des commentaires (CAI-013), sur des parties synthétiques."""
+"""Tests de la revue en aveugle des commentaires (CAI-013), parties synthétiques."""
 
 import io
 import json
@@ -38,7 +38,7 @@ def _game(movetext: str, extra: str = "") -> Game:
 
 
 def _reference() -> str:
-    """Annotateur : 3 coups en théorie, puis 21 (NAG), 23, 25 (moteur), 27 (seul), variante."""
+    """Annotateur : 3 coups en théorie, puis 21 (NAG), 23, 25 (moteur), 27, variante."""
     movetext = MOVES.replace("3. Bb5", "3. Bb5 {Théorie.}")
     movetext = movetext.replace(
         "11. Nbd2", "11. Nbd2 $1 {Le cavalier se replie, plan: Cf1-g3!?}"
@@ -78,7 +78,7 @@ def test_revue_moments_communs_hors_theorie() -> None:
     ref = _game(_reference(), f'[Annotator "{ANNOTATEUR}"]')
     mine = _game(_caissai())
     moments = common_moments("p-1", ref, mine, THEORY)
-    # 3.Bb5 en théorie, 13.a4 cite un moteur, 14...Nb3 est une variante, 16.Be3 sans commentaire.
+    # 3.Bb5 en théorie, 13.a4 cite un moteur, 14...Nb3 variante, 16.Be3 sans texte.
     assert [m["demi_coup"] for m in moments] == [21, 23]
     assert moments[0]["nag"] and not moments[1]["nag"]
     assert moments[0]["coup"] == "11.Nbd2"
@@ -117,7 +117,7 @@ def test_revue_ordre_tire_et_cle(tmp_path: Path) -> None:
 
 
 def _filled(sheet: str, notes: dict[str, list[int]]) -> str:
-    """Remplit la feuille : `notes` donne, par `<moment><côté>`, les notes dans l'ordre."""
+    """Remplit la feuille : `notes` donne, par `<moment><côté>`, les notes en ordre."""
     out, moment, side, index = [], "", "", 0
     for line in sheet.splitlines():
         if line.startswith("## Moment "):

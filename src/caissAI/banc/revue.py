@@ -26,7 +26,7 @@ CRITERES: tuple[str, ...] = ("Idée", "Plan", "Alternative", "Leçon", "Sans ré
 MOMENTS_DEFAUT: int = 12
 _SOURCES = ("annotateur", "caissai")
 _COMMANDES = re.compile(r"\[%[^\]]*\]|\$\d+")
-# Symbole de NAG collé à un coup (`Nf3!?`) : la ponctuation d'une phrase n'est pas touchée.
+# Symbole de NAG collé à un coup (`Nf3!?`) : la ponctuation d'une phrase reste.
 _SYMBOLE_COUP = re.compile(
     r"(?<=[a-h1-8NBRQKO+#=])(?:!!|\?\?|!\?|\?!|!|\?)(?=\s|$|[.,;:)])"
 )
@@ -239,7 +239,9 @@ def build_review(
                 "A": sources[0],
                 "B": sources[1],
             }
-            for number, (moment, sources) in enumerate(zip(moments, order), 1)
+            for number, (moment, sources) in enumerate(
+                zip(moments, order, strict=True), 1
+            )
         ],
     }
     output.mkdir(parents=True, exist_ok=True)
@@ -274,7 +276,8 @@ def read_sheet(text: str) -> dict[int, dict[str, list[int | None]]]:
         elif (match := _NOTE.match(line)) and moment and side:
             if match[2] not in ("", "0", "1", "2"):
                 raise ValueError(
-                    f"Moment {moment}, {side}, {match[1]} : note « {match[2]} » invalide."
+                    f"Moment {moment}, {side}, {match[1]} : "
+                    f"note « {match[2]} » invalide."
                 )
             sheet[moment][side].append(int(match[2]) if match[2] else None)
     return sheet
@@ -316,7 +319,8 @@ def compute_scores(
         if counted
     }
     as_good = sum(
-        sum(c) >= sum(a) for a, c in zip(totals["annotateur"], totals["caissai"])
+        sum(c) >= sum(a)
+        for a, c in zip(totals["annotateur"], totals["caissai"], strict=True)
     )
     return {
         "moments": counted,
@@ -328,7 +332,7 @@ def compute_scores(
 
 @beartype
 def render_scores(scores: dict[str, Any], seed: int) -> str:
-    """`scores.md` : tableau des moyennes et nombre de moments où caissAI égale l'annotateur.
+    """`scores.md` : moyennes et nombre de moments où caissAI égale l'annotateur.
 
     Args:
         scores: Résultat de `compute_scores`.
