@@ -175,6 +175,10 @@ complète de Toby ; un coup absent vaut 0) doit être conservée par `get_move_p
   Sorties `accord.json`, `accord.md`, `ecarts.md` ; une ligne JSON par coup, reprenable par partie.
 - `nags.brilliant_criteria` et `nags.speculative_criteria` exposent les critères un à un ;
   `is_brilliant` et `is_speculative` en sont le `all(...)`.
+- `caissAI-revue --reference <PGN> --caissai <PGN caissAI> --sortie <dossier> [--moments 12] [--graine N]`
+  (`banc/revue.py`, SPEC-005) : `feuille.md` (commentaires A/B anonymes, grille de SPEC-003) et
+  `cle.json` ; `caissAI-revue --scores <dossier>` écrit `scores.md`. Aucun appel LLM ; feuille, clé et
+  extraits d'annotateur restent hors dépôt.
 - **Les PGN de référence ne sont jamais copiés dans le dépôt**, ni en entier ni en extrait
   (droit d'auteur) : les tests utilisent des PGN synthétiques, `data/` est ignoré par git.
 

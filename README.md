@@ -143,6 +143,17 @@ uv run caissAI-banc --reference <PGN ou dossier> --sortie <dossier> [--elo-defau
 
 Écrit `accord.json`, `accord.md` (trouvés, manqués, inventés par NAG) et `ecarts.md` dans `--sortie`. Reprenable partie par partie. Les PGN de référence restent hors du dépôt (`data/` est ignoré par git).
 
+### Revue en aveugle des commentaires (`caissAI-revue`)
+
+Prépare la comparaison, en aveugle, des commentaires d'un annotateur et de ceux de caissAI (SPEC-005) :
+
+```bash
+uv run caissAI-revue --reference <PGN> --caissai <PGN produit par caissAI> --sortie <dossier> [--moments 12] [--graine N]
+uv run caissAI-revue --scores <dossier>
+```
+
+La première commande écrit `feuille.md` (commentaires A et B anonymes, grille de SPEC-003) et `cle.json` ; la seconde lit la feuille remplie et écrit `scores.md`. Aucun appel au LLM.
+
 ---
 
 ## Exemple de sortie

@@ -49,3 +49,7 @@ Journal du projet. Chaque entrée est un titre de niveau 2 au format
 ## 2026-12-18
 
 - CAI-012 : axiomes des NAGs (SPEC-003), commande `caissAI-banc` (accord par NAG, écarts, Elo par défaut), SPEC-005, `data/` ignoré par git. Aucun seuil modifié.
+
+## 2026-12-20
+
+- CAI-013 : commande `caissAI-revue` (feuille en aveugle, clé, scores), grille dans SPEC-003, protocole dans SPEC-005. Aucun appel LLM, aucune annotation modifiée.

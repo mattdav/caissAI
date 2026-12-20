@@ -142,3 +142,32 @@ ce niveau, même s'il est difficile pour les observateurs), (b) relever
 `improbable` quand `coup_quasi_unique` et `difficile` passent et que le coup est seul à tenir
 la position. Le corpus ne contient qu'un `!!` d'annotateur et un cas imposé : trop peu pour
 calibrer un seuil.
+
+## Revue des commentaires
+
+`caissAI-revue` (CAI-013) compare en aveugle les commentaires de l'annotateur et ceux
+de caissAI. Le LLM n'est pas appelé par l'outil : le PGN de caissAI est produit à part
+(`caissAI --pgn <référence copiée> --output <PGN>`), sur le poste qui détient la clé.
+
+```bash
+caissAI-revue --reference <PGN> --caissai <PGN caissAI> --sortie <dossier> [--moments 12] [--graine N]
+caissAI-revue --scores <dossier>
+```
+
+- **Parties appariées** par leurs en-têtes `Event`, `White`, `Black`, `Date`, `Round`.
+- **Moments** : coups de la ligne principale, après la sortie de théorie (même règle que
+  le banc), commentés des deux côtés ; variantes ignorées. Si le PGN de caissAI reprend le
+  commentaire de l'annotateur suivi de ` — `, celui-ci est retiré. Au plus `--moments`,
+  une partie après l'autre à tour de rôle, les coups portant un NAG chez l'un ou l'autre
+  d'abord, à égalité par tirage.
+- **Anonymat** : sont retirés des commentaires les commandes PGN, les `$n` et les symboles
+  de NAG collés à un coup ; un moment dont un commentaire cite caissAI, un moteur ou l'en-tête
+  `Annotator` est écarté. La langue (français ou anglais) et le style restent des indices.
+- **`feuille.md`** : par moment, FEN avant le coup et coup, puis les commentaires A et B
+  (ordre tiré au sort par moment) et la grille de SPEC-003 à remplir (`- Idée : 2`).
+- **`cle.json`** : la graine et, par moment, qui est A et B. `--graine` fixe le tirage :
+  mêmes entrées et même graine, mêmes feuille et clé.
+- **`scores.md`** : moyenne par critère et du total, annotateur contre caissAI, et nombre
+  de moments où caissAI est jugé au moins aussi bon (total). Un moment dont une note manque
+  est ignoré et compté ; une note hors 0, 1, 2 est une erreur.
+- Feuille, clé et scores restent hors dépôt, comme les PGN de référence.
