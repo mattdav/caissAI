@@ -162,7 +162,7 @@ def run_bench(
     _write_atomic(output / "ecarts.md", render_gaps(moves))
 
 
-def main() -> None:  # pragma: no cover
+def main() -> None:  # pragma: no cover  # plancher: lance les moteurs réels
     """Point d'entrée de `caissAI-banc`."""
     load_dotenv(find_dotenv(usecwd=True))
     parser = argparse.ArgumentParser(
